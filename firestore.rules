@@ -1,0 +1,79 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Admin status lives on the user's own profile doc (users/{uid}.role == "admin").
+    // Admin accounts are provisioned out-of-band (Firebase console / Admin SDK
+    // script) — the public sign-up flow always writes role: "customer".
+    function isAdmin() {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin";
+    }
+
+    // Users can read/update their own profile, but never change their own role.
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && request.resource.data.role == "customer";
+      allow update: if isOwner(userId) && request.resource.data.role == resource.data.role;
+      allow delete: if isAdmin();
+    }
+
+    // Catalog is public to read; only admins write.
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Orders: created via the checkout server action only (Admin SDK,
+    // bypasses these rules — see src/lib/actions/place-order.ts) so
+    // totals/stock are always server-recalculated, never client-supplied.
+    // Customers may read their own; admins may read/update any (status
+    // changes). NOTE: current checkout is guest-only (customerId: "guest"),
+    // so signed-in customers cannot yet read their own orders back via this
+    // rule — order history is a local client cache until checkout requires
+    // sign-in and orders are written with a real customerId.
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.customerId == request.auth.uid);
+      allow create: if false;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // Wishlists and addresses are private to their owner.
+    match /wishlists/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+    match /addresses/{addressId} {
+      allow read, write: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+    }
+
+    // Coupons: public read (needed to validate a code at checkout), admin write.
+    // Usage-limit increments happen inside the checkout server action's
+    // Firestore transaction (src/lib/actions/place-order.ts), using the
+    // Admin SDK — never as a direct client write, which would let anyone
+    // reset/inflate their own usage count.
+    match /coupons/{couponId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /settings/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
