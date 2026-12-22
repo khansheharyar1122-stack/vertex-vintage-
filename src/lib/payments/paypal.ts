@@ -2,7 +2,7 @@ import "server-only";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { orderToken } from "@/lib/orders/tokens";
 import type { Order } from "@/types";
-import { liveAllowed, type ProviderPayment } from "./shared";
+import { liveAllowed, ProviderRefusal, type PaymentResult, type ProviderPayment } from "./shared";
 
 // PayPal Orders v2 over plain REST, using the redirect flow. The buyer approves
 // on paypal.com and our server captures, so the browser never decides anything.
@@ -86,7 +86,7 @@ interface PayPalOrder {
 const money = (pence: number): Money => ({ currency_code: "GBP", value: (pence / 100).toFixed(2) });
 
 export function paymentFromCapture(c: Capture): ProviderPayment | null {
-  if (c.status !== "COMPLETED") return null;
+  if (c.status !== "COMPLETED" && c.status !== "PARTIALLY_REFUNDED") return null;
   return {
     ref: c.id,
     amountPence: Math.round(Number(c.amount.value) * 100),
@@ -94,13 +94,14 @@ export function paymentFromCapture(c: Capture): ProviderPayment | null {
   };
 }
 
-function paymentFromOrder(o: PayPalOrder): ProviderPayment | null {
-  for (const unit of o.purchase_units ?? [])
-    for (const c of unit.payments?.captures ?? []) {
-      const p = paymentFromCapture(c);
-      if (p) return p;
-    }
-  return null;
+function paymentFromOrder(o: PayPalOrder): PaymentResult {
+  const captures = (o.purchase_units ?? []).flatMap((u) => u.payments?.captures ?? []);
+  for (const c of captures) {
+    const p = paymentFromCapture(c);
+    if (p) return p;
+  }
+  // PayPal can hold a payment for review. It may still go through.
+  return captures.some((c) => c.status === "PENDING") ? "pending" : null;
 }
 
 export async function createPayPalOrder(order: Order): Promise<{ id: string; url: string }> {
@@ -164,7 +165,7 @@ export async function createPayPalOrder(order: Order): Promise<{ id: string; url
   return { id: created.id, url };
 }
 
-export async function lookupPayPalPayment(paypalOrderId: string): Promise<ProviderPayment | null> {
+export async function lookupPayPalPayment(paypalOrderId: string): Promise<PaymentResult> {
   return paymentFromOrder(await call<PayPalOrder>(`/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}`));
 }
 
@@ -172,7 +173,7 @@ export async function lookupPayPalPayment(paypalOrderId: string): Promise<Provid
 export async function capturePayPal(
   paypalOrderId: string,
   orderId: string
-): Promise<ProviderPayment | null> {
+): Promise<PaymentResult> {
   try {
     return paymentFromOrder(
       await call<PayPalOrder>(`/v2/checkout/orders/${encodeURIComponent(paypalOrderId)}/capture`, {
@@ -190,11 +191,28 @@ export async function capturePayPal(
 }
 
 export async function refundPayPal(ref: string, amountPence: number, idempotencyKey: string) {
-  await call(`/v2/payments/captures/${encodeURIComponent(ref)}/refund`, {
-    method: "POST",
-    body: { amount: money(amountPence) },
-    requestId: idempotencyKey,
-  });
+  try {
+    await call(`/v2/payments/captures/${encodeURIComponent(ref)}/refund`, {
+      method: "POST",
+      body: { amount: money(amountPence) },
+      requestId: idempotencyKey,
+    });
+  } catch (err) {
+    if (err instanceof PayPalError && [400, 403, 404, 422].includes(err.status))
+      throw new ProviderRefusal(err.message);
+    throw err;
+  }
+}
+
+/** Reads a refund or reversal event: which capture, and the total sent back so far. */
+export function refundFromEvent(resource: {
+  links?: { rel: string; href: string }[];
+  seller_payable_breakdown?: { total_refunded_amount?: Money };
+}): { ref: string; totalPence: number | null } | null {
+  const ref = resource.links?.find((l) => l.rel === "up")?.href.match(/\/captures\/([^/?]+)/)?.[1];
+  if (!ref) return null;
+  const total = resource.seller_payable_breakdown?.total_refunded_amount?.value;
+  return { ref, totalPence: total ? Math.round(Number(total) * 100) : null };
 }
 
 /** Asks PayPal whether it really sent this webhook. */

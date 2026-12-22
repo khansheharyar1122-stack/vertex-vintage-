@@ -100,6 +100,8 @@ export type PaymentMethod = "stripe" | "paypal" | "cod";
 export type PaymentStatus =
   | "unpaid"
   | "processing"
+  /** PayPal has the payment but hasn't decided on it yet. */
+  | "in_review"
   | "paid"
   | "failed"
   | "refund_pending"
@@ -143,6 +145,12 @@ export interface OrderEvent {
   note: string;
 }
 
+/** A refund that has been sent to the provider and not yet confirmed. */
+export interface RefundInFlight {
+  amountPence: number;
+  key: string;
+}
+
 export interface Order {
   id: string;
   orderNumber: string;
@@ -150,6 +158,8 @@ export interface Order {
   customer: Customer;
   shippingAddress: Address;
   items: CartLine[];
+  /** The ids in `items`, so orders can be looked up by piece. */
+  productIds: string[];
   subtotalPence: number;
   discountPence: number;
   couponCode: string | null;
@@ -157,6 +167,13 @@ export interface Order {
   shippingMethod: { id: string; name: string; estimate: string };
   totalPence: number;
   refundedPence: number;
+  refundInFlight?: RefundInFlight | null;
+  /** What an open dispute with the payment provider is about. */
+  dispute?: string | null;
+  /** Kinds of email that didn't send and need another try. */
+  failedEmails?: string[];
+  /** True while `failedEmails` has anything in it, so those orders can be queried. */
+  emailFailed?: boolean;
   paymentMethod: PaymentMethod;
   paymentStatus: PaymentStatus;
   /** Stripe payment intent or PayPal capture id, once money has moved. */

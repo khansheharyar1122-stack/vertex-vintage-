@@ -1,5 +1,13 @@
 import "server-only";
-import { notifyCancelled, notifyConfirmed, notifyRefunded } from "@/lib/email";
+import {
+  alertShop,
+  notifyCancelled,
+  notifyConfirmed,
+  notifyInReview,
+  notifyPaymentFailed,
+  notifyRefunded,
+} from "@/lib/email";
+import { formatGBP } from "@/lib/format";
 import {
   capturePayPal,
   createPayPalOrder,
@@ -7,7 +15,7 @@ import {
   lookupPayPalPayment,
   refundPayPal,
 } from "@/lib/payments/paypal";
-import type { ProviderPayment } from "@/lib/payments/shared";
+import { ProviderRefusal, type PaymentResult, type ProviderPayment } from "@/lib/payments/shared";
 import {
   closeStripeSession,
   createStripeSession,
@@ -17,11 +25,15 @@ import {
 } from "@/lib/payments/stripe";
 import {
   OrderError,
+  abandonRefund,
+  advanceOrder,
   attachProviderSession,
   beginCapture,
+  beginRefund,
   createOrder,
   findLapsedHolders,
   getOrder,
+  holdForReview,
   listLapsedOrders,
   markPaid,
   recordRefund,
@@ -39,15 +51,32 @@ export async function completePayment(orderId: string, payment: ProviderPayment)
   if (outcome === "confirmed") await notifyConfirmed(order);
   if (outcome === "refund_needed") {
     console.error(`[orders] ${order.orderNumber} was paid but can't be fulfilled; refunding.`);
-    try {
-      await refundOrder(orderId, order.paidPence);
-    } catch (err) {
-      // Stays `refund_pending`, which the admin dashboard surfaces.
-      console.error(`[orders] automatic refund failed for ${order.orderNumber}:`, err);
-    }
+    await returnMoney(order);
     await notifyCancelled(order);
   }
   return outcome;
+}
+
+/** Sends back everything still held for a closed order. On failure the order
+ * stays `refund_pending`, which the admin dashboard shows. */
+async function returnMoney(order: StoredOrder): Promise<boolean> {
+  try {
+    await refundOrder(order.id, order.paidPence - order.refundedPence, { email: false });
+    return true;
+  } catch (err) {
+    console.error(`[orders] automatic refund failed for ${order.orderNumber}:`, err);
+    await alertShop(order, "The refund didn't go through. Send it from the order page.");
+    return false;
+  }
+}
+
+/** Cancels an order that hasn't been sent, returning any payment. */
+export async function cancelOrder(orderId: string): Promise<{ refundFailed: boolean }> {
+  const order = await advanceOrder(orderId, "cancelled");
+  const owed = order.paidPence > order.refundedPence && order.paymentMethod !== "cod";
+  const refundFailed = owed && !(await returnMoney(order));
+  await notifyCancelled(order);
+  return { refundFailed };
 }
 
 /**
@@ -60,23 +89,39 @@ export async function settleOrder(
   orderId: string,
   to: "expired" | "cancelled",
   note: string
-): Promise<"paid" | "released" | "unchanged"> {
+): Promise<"paid" | "released" | "in_review" | "unchanged"> {
   const order = await getOrder(orderId);
   if (!order || order.status !== "pending_payment") return "unchanged";
 
-  let payment: ProviderPayment | null = null;
-  if (order.providerSessionId) {
-    if (order.paymentMethod === "stripe" && isStripeConfigured())
-      payment = await closeStripeSession(order.providerSessionId);
-    // PayPal only takes money when we capture, so only a started capture matters.
-    if (order.paymentMethod === "paypal" && order.paymentStatus === "processing" && isPayPalConfigured())
-      payment = await lookupPayPalPayment(order.providerSessionId);
+  let payment: PaymentResult = null;
+  // PayPal only takes money when we capture, so only a started capture matters.
+  const captured = order.paymentStatus === "processing" || order.paymentStatus === "in_review";
+  if (order.providerSessionId && (order.paymentMethod === "stripe" || captured)) {
+    if (!(order.paymentMethod === "stripe" ? isStripeConfigured() : isPayPalConfigured()))
+      throw new Error(`Can't check ${order.orderNumber}: ${order.paymentMethod} isn't set up.`);
+    payment =
+      order.paymentMethod === "stripe"
+        ? await closeStripeSession(order.providerSessionId)
+        : await lookupPayPalPayment(order.providerSessionId);
+  }
+  if (payment === "pending") {
+    await review(orderId);
+    return "in_review";
   }
   if (payment) {
     await completePayment(orderId, payment);
     return "paid";
   }
-  return (await releaseOrder(orderId, to, note)) ? "released" : "unchanged";
+  // An answer of "no" to a payment under review is final.
+  const refused = order.paymentStatus === "in_review";
+  const released = await releaseOrder(orderId, to, refused ? "PayPal declined the payment" : note, refused);
+  if (released && refused) await notifyPaymentFailed(order);
+  return released ? "released" : "unchanged";
+}
+
+async function review(orderId: string) {
+  const { order, first } = await holdForReview(orderId);
+  if (first) await notifyInReview(order);
 }
 
 async function settleAll(ids: string[]) {
@@ -101,8 +146,9 @@ export async function startCheckout(
     await notifyConfirmed(order);
     return { order, redirectUrl: null };
   }
+  let session: { id: string; url: string } | undefined;
   try {
-    const session =
+    session =
       order.paymentMethod === "stripe"
         ? await createStripeSession(order)
         : await createPayPalOrder(order);
@@ -110,26 +156,44 @@ export async function startCheckout(
     return { order, redirectUrl: session.url };
   } catch (err) {
     console.error(`[orders] ${order.paymentMethod} session failed for ${order.orderNumber}:`, err);
+    // The page exists but we couldn't save it: close it so nobody can pay there.
+    if (session && order.paymentMethod === "stripe")
+      await closeStripeSession(session.id).catch((e) => console.error("[orders] could not close it:", e));
     await releaseOrder(order.id, "cancelled", "The payment page couldn't be opened");
     throw new OrderError("We couldn't open the payment page. Nothing was charged. Try again, or pay another way.");
   }
 }
 
 /** Captures an approved PayPal order. */
-export async function finishPayPal(orderId: string): Promise<"paid" | "declined"> {
+export async function finishPayPal(orderId: string): Promise<"paid" | "in_review" | "declined"> {
   const current = await getOrder(orderId);
   if (!current?.providerSessionId || current.paymentMethod !== "paypal")
     throw new OrderError("That order doesn't exist.", "not_found");
   if (current.paymentRef) return "paid";
+  if (current.paymentStatus === "in_review") return settleReview(orderId);
 
   const order = await beginCapture(orderId);
   const payment = await capturePayPal(order.providerSessionId!, orderId);
+  if (payment === "pending") {
+    await review(orderId);
+    return "in_review";
+  }
   if (!payment) {
     await releaseOrder(orderId, "cancelled", "PayPal declined the payment", true);
     return "declined";
   }
   await completePayment(orderId, payment);
   return "paid";
+}
+
+/** Asks PayPal again about a payment it was reviewing. */
+export async function settleReview(orderId: string): Promise<"paid" | "in_review" | "declined"> {
+  const result = await settleOrder(orderId, "cancelled", "PayPal declined the payment");
+  return result === "released" || result === "unchanged"
+    ? (await getOrder(orderId))?.paymentRef
+      ? "paid"
+      : "declined"
+    : result;
 }
 
 /** Asks Stripe directly, for when a shopper returns before the webhook lands. */
@@ -140,24 +204,27 @@ export async function syncStripe(orderId: string): Promise<void> {
   if (payment) await completePayment(orderId, payment);
 }
 
-export async function refundOrder(orderId: string, amountPence: number): Promise<StoredOrder> {
-  const order = await getOrder(orderId);
-  if (!order) throw new OrderError("That order doesn't exist.", "not_found");
-  const left = order.paidPence - order.refundedPence;
-  if (!order.paymentRef || left <= 0) throw new OrderError("There is nothing left to refund.", "conflict");
-  if (!Number.isInteger(amountPence) || amountPence <= 0 || amountPence > left)
-    throw new OrderError("Enter an amount no larger than what's left to refund.");
-
-  // Keyed on what was already refunded, so a double tap can't refund twice.
-  const key = `refund_${order.id}_${order.refundedPence}`;
-  if (order.paymentMethod === "stripe") await refundStripe(order.paymentRef, amountPence, key);
-  if (order.paymentMethod === "paypal") await refundPayPal(order.paymentRef, amountPence, key);
+export async function refundOrder(
+  orderId: string,
+  amountPence: number,
+  { email = true } = {}
+): Promise<StoredOrder> {
+  const { order, key } = await beginRefund(orderId, amountPence);
+  try {
+    if (order.paymentMethod === "stripe") await refundStripe(order.paymentRef!, amountPence, key);
+    if (order.paymentMethod === "paypal") await refundPayPal(order.paymentRef!, amountPence, key);
+  } catch (err) {
+    // A clear "no" frees the order for another try. After a timeout the refund
+    // may have happened, so the claim stays and only a repeat can finish it.
+    if (err instanceof ProviderRefusal) await abandonRefund(orderId);
+    throw err;
+  }
 
   const updated = await recordRefund(
     orderId,
     order.refundedPence + amountPence,
-    order.paymentMethod === "cod" ? "Refunded by hand" : `Refunded through ${order.paymentMethod}`
+    `${formatGBP(amountPence)} ${order.paymentMethod === "cod" ? "refunded by hand" : `refunded through ${order.paymentMethod}`}`
   );
-  await notifyRefunded(updated, amountPence);
+  if (email) await notifyRefunded(updated, amountPence);
   return updated;
 }

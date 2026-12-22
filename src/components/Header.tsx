@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { useCartStore } from "@/lib/cart-store";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -32,10 +32,33 @@ export function Header({ announcement }: { announcement: string }) {
   const hydrated = useHydrated();
   const shown = hydrated ? count : 0;
 
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const header = useRef<HTMLElement>(null);
+
   useEffect(() => setMenuOpen(false), [pathname]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    };
+    // Tabbing out of the menu, or tapping the page behind it, closes it too.
+    const onLeave = (e: Event) => {
+      if (!header.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onLeave);
+    document.addEventListener("pointerdown", onLeave);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onLeave);
+      document.removeEventListener("pointerdown", onLeave);
+    };
+  }, [menuOpen]);
 
   return (
-    <header className="sticky top-0 z-40 bg-ink text-bone">
+    <header ref={header} className="sticky top-0 z-40 bg-ink text-bone">
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-bone focus:px-4 focus:py-2 focus:text-ink"
@@ -99,6 +122,7 @@ export function Header({ announcement }: { announcement: string }) {
             )}
           </button>
           <button
+            ref={menuButton}
             type="button"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}

@@ -70,7 +70,7 @@ export function ProductFilters({
         >
           <Icon name="tune" size={20} /> Filter{active > 0 && ` (${active})`}
         </button>
-        <p aria-live="polite" className="hidden text-sm text-on-surface-variant sm:block">
+        <p aria-live="polite" className="text-sm text-on-surface-variant">
           {count} {count === 1 ? "piece" : "pieces"}
         </p>
         <label className="flex items-center gap-2 text-sm">

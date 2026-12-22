@@ -50,6 +50,8 @@
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.02;
+    /* Long words break instead of running off the page when text is enlarged. */
+    overflow-wrap: anywhere;
   }
   .field {
     @apply w-full border border-outline bg-surface-container-lowest px-3.5 py-3 text-base text-on-surface placeholder:text-on-surface-variant/70 focus:border-on-surface;

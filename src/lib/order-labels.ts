@@ -14,6 +14,7 @@ export const ORDER_LABELS: Record<OrderStatus, string> = {
 export const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   unpaid: "Not paid",
   processing: "Payment processing",
+  in_review: "Being reviewed by PayPal",
   paid: "Paid",
   failed: "Not paid",
   refund_pending: "Refund due",

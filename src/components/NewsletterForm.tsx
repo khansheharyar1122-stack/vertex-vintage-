@@ -47,7 +47,10 @@ export function NewsletterForm() {
         </p>
       )}
       <p className="mt-2 text-sm text-bone-muted">
-        Unsubscribe whenever you like. See our{" "}
+        <Link href="/unsubscribe" className="underline underline-offset-4">
+          Unsubscribe
+        </Link>{" "}
+        whenever you like. See our{" "}
         <Link href="/privacy" className="underline underline-offset-4">
           privacy policy
         </Link>

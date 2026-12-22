@@ -111,10 +111,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           )}
         </nav>
 
-        <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
+        <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
           <Gallery images={p.images.map((i) => i.url)} title={p.title} />
 
-          <div className="lg:sticky lg:top-24 lg:self-start">
+          <div className="md:sticky md:top-24 md:self-start">
             <h1 className="headline text-3xl lg:text-[2.6rem]">{p.title}</h1>
             <p className="mt-3 font-display text-2xl font-semibold">{formatGBP(p.pricePence)}</p>
             <p className="mt-2 text-on-surface-variant">

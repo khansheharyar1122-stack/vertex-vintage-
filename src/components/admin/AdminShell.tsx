@@ -29,9 +29,12 @@ export function useAdminData<T>(action: (token: string) => Promise<Result<T>>) {
   const call = useAdmin();
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** True once an answer has come back, even if the answer is "nothing there". */
+  const [loaded, setLoaded] = useState(false);
   const reload = useCallback(async () => {
     const r = await call(action);
     if (r.ok) {
+      setLoaded(true);
       setData(r.data);
       setError(null);
     } else setError(r.error);
@@ -39,7 +42,7 @@ export function useAdminData<T>(action: (token: string) => Promise<Result<T>>) {
   useEffect(() => {
     reload();
   }, [reload]);
-  return { data, error, reload };
+  return { data, error, loaded, reload };
 }
 
 const NAV = [

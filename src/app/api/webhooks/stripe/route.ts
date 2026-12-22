@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type Stripe from "stripe";
+import { alertShop } from "@/lib/email";
 import { completePayment, settleOrder } from "@/lib/orders/service";
-import { findOrderByPaymentRef, recordRefund } from "@/lib/orders/store";
+import { findOrderByPaymentRef, recordDispute, recordRefund } from "@/lib/orders/store";
+import { formatDate } from "@/lib/format";
 import { isStripeConfigured, paymentFromSession, readStripeEvent } from "@/lib/payments/stripe";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +37,21 @@ export async function POST(req: NextRequest) {
           typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
         const order = ref ? await findOrderByPaymentRef(ref) : null;
         if (order) await recordRefund(order.id, charge.amount_refunded, "Refund confirmed by Stripe");
+        break;
+      }
+      case "charge.dispute.created":
+      case "charge.dispute.closed": {
+        const d = event.data.object;
+        const ref = typeof d.payment_intent === "string" ? d.payment_intent : d.payment_intent?.id;
+        const order = ref ? await findOrderByPaymentRef(ref) : null;
+        if (!order) break;
+        const open = event.type === "charge.dispute.created";
+        const why = d.reason.replace(/_/g, " ");
+        const due = d.evidence_details?.due_by;
+        const note = open
+          ? `Stripe dispute opened: ${why}${due ? `, reply by ${formatDate(new Date(due * 1000).toISOString())}` : ""}`
+          : `Stripe dispute closed: ${d.status.replace(/_/g, " ")}`;
+        if (await recordDispute(order.id, open ? why : null, note)) await alertShop(order, `${note}. Deal with it in Stripe.`);
         break;
       }
     }

@@ -4,12 +4,13 @@ import { revalidatePath } from "next/cache";
 import { CATEGORY_PRESETS, mergeCategories } from "@/lib/categories";
 import { getAdminBucket, getAdminDb } from "@/lib/firebase/admin";
 import { AuthError, requireAdmin } from "@/lib/firebase/require-admin";
-import { isEmailConfigured, notifyCancelled, notifyDispatched } from "@/lib/email";
+import { isEmailConfigured, notifyDispatched, notifyReturned, notifyTracking, resendEmails } from "@/lib/email";
 import { slugify } from "@/lib/format";
-import { refundOrder, releaseLapsedOrders, settleOrder } from "@/lib/orders/service";
+import { cancelOrder, refundOrder, releaseLapsedOrders, settleOrder } from "@/lib/orders/service";
 import {
   OrderError,
   advanceOrder,
+  closeRefund,
   getOrder,
   markCashCollected,
   updateTracking,
@@ -20,6 +21,7 @@ import { isPayPalConfigured } from "@/lib/payments/paypal";
 import { isStripeConfigured } from "@/lib/payments/stripe";
 import { toProduct } from "@/lib/products";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { isSiteUrlReady } from "@/lib/site";
 import { effectiveStock } from "@/lib/stock";
 import {
   categorySchema,
@@ -42,10 +44,17 @@ export type Result<T = null> = { ok: true; data: T } | { ok: false; error: strin
 
 class InputError extends Error {}
 
-async function asAdmin<T>(token: string, run: (uid: string) => Promise<T>): Promise<Result<T>> {
+/** `log` names a change, which is then kept in `adminLog` with who made it. */
+async function asAdmin<T>(token: string, run: (uid: string) => Promise<T>, log?: string): Promise<Result<T>> {
   try {
-    const { uid } = await requireAdmin(token);
-    return { ok: true, data: await run(uid) };
+    const { uid, email } = await requireAdmin(token);
+    const data = await run(uid);
+    if (log)
+      await db()
+        .collection("adminLog")
+        .add({ at: new Date().toISOString(), uid, email: email ?? "", did: log.slice(0, 200) })
+        .catch((err) => console.error("[admin] could not write the log:", err));
+    return { ok: true, data };
   } catch (err) {
     if (err instanceof AuthError || err instanceof OrderError || err instanceof InputError)
       return { ok: false, error: err.message };
@@ -97,6 +106,10 @@ function checkImages(images: ProductImage[], folder: string) {
     if (!ok) throw new InputError("One of the photos didn't upload properly. Remove it and add it again.");
   }
 }
+
+/** Past orders show the piece's photo, so files are kept once it has been ordered. */
+const wasOrdered = async (productId: string) =>
+  !(await db().collection("orders").where("productIds", "array-contains", productId).limit(1).get()).empty;
 
 async function deleteFiles(paths: string[]) {
   const results = await Promise.allSettled(
@@ -155,10 +168,10 @@ export async function saveProduct(
       });
       return { sku, slug, removed: [] as string[] };
     });
-    await deleteFiles(removed);
+    if (removed.length && !(await wasOrdered(id))) await deleteFiles(removed);
     revalidatePath("/");
     return { sku, slug };
-  });
+  }, `Saved product ${id}`);
 }
 
 /** For a piece sold somewhere else, or one put back on sale by hand. */
@@ -176,7 +189,7 @@ export async function setStock(token: string, id: string, to: "available" | "sol
     });
     revalidatePath("/");
     return null;
-  });
+  }, `Marked product ${id} as ${to}`);
 }
 
 export async function deleteProduct(token: string, id: string): Promise<Result> {
@@ -192,10 +205,10 @@ export async function deleteProduct(token: string, id: string): Promise<Result> 
       tx.delete(snap.ref);
       return toProduct(id, snap.data()!).images;
     });
-    await deleteFiles(images.map((i) => i.path));
+    if (!(await wasOrdered(id))) await deleteFiles(images.map((i) => i.path));
     revalidatePath("/");
     return null;
-  });
+  }, `Deleted product ${id}`);
 }
 
 // --- Categories ------------------------------------------------------------
@@ -236,9 +249,35 @@ export async function deleteCategory(token: string, slug: string): Promise<Resul
 
 // --- Orders ----------------------------------------------------------------
 
+/**
+ * The newest orders, plus every older one that still needs something, so a
+ * queue never loses an order just because the shop has been busy since.
+ */
+async function loadOrders(latest: number): Promise<StoredOrder[]> {
+  const orders = db().collection("orders");
+  const snaps = await Promise.all([
+    orders.orderBy("createdAt", "desc").limit(latest).get(),
+    orders.where("status", "in", ["pending_payment", "confirmed", "packing", "dispatched"] satisfies OrderStatus[]).get(),
+    orders.where("paymentStatus", "==", "refund_pending").get(),
+    orders.where("paymentMethod", "==", "cod").where("paymentStatus", "==", "unpaid").where("status", "==", "delivered").get(),
+    orders.where("emailFailed", "==", true).get(),
+  ]);
+  const byId = new Map(snaps.flatMap((s) => s.docs).map((d) => [d.id, d.data() as StoredOrder]));
+  return Array.from(byId.values()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
 export async function listOrders(token: string): Promise<Result<StoredOrder[]>> {
+  return asAdmin(token, () => loadOrders(500));
+}
+
+/** Finds any order, however old, by its exact number or the customer's email. */
+export async function findOrders(token: string, query: string): Promise<Result<StoredOrder[]>> {
   return asAdmin(token, async () => {
-    const snap = await db().collection("orders").orderBy("createdAt", "desc").limit(500).get();
+    const q = String(query).trim().slice(0, 200);
+    const orders = db().collection("orders");
+    const snap = q.includes("@")
+      ? await orders.where("customer.email", "==", q.toLowerCase()).limit(100).get()
+      : await orders.where("orderNumber", "==", q.toUpperCase()).limit(1).get();
     return snap.docs.map((d) => d.data() as StoredOrder);
   });
 }
@@ -252,20 +291,23 @@ export async function moveOrder(
   id: string,
   to: OrderStatus,
   shipping?: unknown
-): Promise<Result> {
+): Promise<Result<{ refundFailed: boolean }>> {
   return asAdmin(token, async () => {
     checkId(id);
+    let refundFailed = false;
     if (to === "dispatched") {
       const parsed = fulfilmentSchema.safeParse(shipping);
       if (!parsed.success) throw new InputError(firstIssue(parsed.error));
       await notifyDispatched(await advanceOrder(id, to, parsed.data));
+    } else if (to === "cancelled") {
+      ({ refundFailed } = await cancelOrder(id));
     } else {
       const order = await advanceOrder(id, to);
-      if (to === "cancelled") await notifyCancelled(order);
+      if (to === "returned") await notifyReturned(order);
     }
     revalidatePath("/");
-    return null;
-  });
+    return { refundFailed };
+  }, `Moved order ${id} to ${to}`);
 }
 
 /** Closes an order nobody has paid for, checking with the provider first. */
@@ -274,23 +316,44 @@ export async function cancelUnpaid(token: string, id: string): Promise<Result<st
     const result = await settleOrder(checkId(id), "cancelled", "Cancelled by the shop");
     revalidatePath("/");
     return result;
-  });
+  }, `Released unpaid order ${id}`);
 }
 
 export async function saveTracking(token: string, id: string, shipping: unknown): Promise<Result> {
   return asAdmin(token, async () => {
     const parsed = fulfilmentSchema.safeParse(shipping);
     if (!parsed.success) throw new InputError(firstIssue(parsed.error));
-    await updateTracking(checkId(id), parsed.data);
+    await notifyTracking(await updateTracking(checkId(id), parsed.data));
     return null;
-  });
+  }, `Changed tracking for order ${id}`);
 }
 
 export async function collectCash(token: string, id: string): Promise<Result> {
   return asAdmin(token, async () => {
     await markCashCollected(checkId(id));
     return null;
-  });
+  }, `Recorded cash for order ${id}`);
+}
+
+/** Sends any failed emails again, or the confirmation if none failed. */
+export async function resendOrderEmails(token: string, id: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    const order = await getOrder(checkId(id));
+    if (!order || order.status === "pending_payment" || (!order.failedEmails?.length && !NEXT_LIVE.includes(order.status)))
+      throw new InputError("There's no email to send for this order.");
+    if (!isEmailConfigured()) throw new InputError("Email isn't set up yet. See the list on the home page.");
+    if (!(await resendEmails(order))) throw new InputError("The email didn't send. Check the address, then try again later.");
+    return null;
+  }, `Sent emails again for order ${id}`);
+}
+const NEXT_LIVE: OrderStatus[] = ["confirmed", "packing", "dispatched", "delivered"];
+
+/** Marks a deliberately smaller refund as finished. */
+export async function finishRefund(token: string, id: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    await closeRefund(checkId(id));
+    return null;
+  }, `Closed the refund for order ${id}`);
 }
 
 export async function refund(token: string, id: string, amountPence: number): Promise<Result> {
@@ -303,7 +366,7 @@ export async function refund(token: string, id: string, amountPence: number): Pr
       throw new InputError("The payment provider refused the refund. Check the payment in their dashboard before trying again.");
     }
     return null;
-  });
+  }, `Refunded ${amountPence}p on order ${id}`);
 }
 
 // --- Dashboard, reports, settings, coupons ---------------------------------
@@ -314,6 +377,8 @@ export interface Dashboard {
   onTheWay: number;
   awaitingPayment: number;
   refundsDue: number;
+  disputes: number;
+  emailsFailed: number;
   cashDuePence: number;
   last30: { orders: number; netPence: number };
   recent: Pick<StoredOrder, "id" | "orderNumber" | "status" | "totalPence" | "createdAt">[];
@@ -325,7 +390,7 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
     await releaseLapsedOrders().catch((err) => console.error("[admin] sweep failed:", err));
     const [products, orders, settingsSnap] = await Promise.all([
       db().collection("products").select("publication", "stockStatus", "reservedUntil").get(),
-      db().collection("orders").orderBy("createdAt", "desc").limit(1000).get(),
+      loadOrders(1000),
       db().collection("settings").doc("store").get(),
     ]);
     const s: StoreSettings = { ...DEFAULT_SETTINGS, ...settingsSnap.data() };
@@ -339,7 +404,7 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
       else if (p.publication === "draft") stock.draft++;
     }
 
-    const all = orders.docs.map((d) => d.data() as StoredOrder);
+    const all = orders;
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const paid30 = all.filter((o) => o.createdAt >= since && o.paidPence > 0);
     const count = (...st: OrderStatus[]) => all.filter((o) => st.includes(o.status)).length;
@@ -350,6 +415,8 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
       onTheWay: count("dispatched"),
       awaitingPayment: count("pending_payment"),
       refundsDue: all.filter((o) => o.paymentStatus === "refund_pending").length,
+      disputes: all.filter((o) => o.dispute).length,
+      emailsFailed: all.filter((o) => o.emailFailed).length,
       cashDuePence: all
         .filter((o) => o.paymentMethod === "cod" && o.paymentStatus === "unpaid" && ["confirmed", "packing", "dispatched", "delivered"].includes(o.status))
         .reduce((sum, o) => sum + o.totalPence, 0),
@@ -364,10 +431,12 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
       setup: [
         { label: "Delivery options", required: true, done: s.shippingMethods.some((m) => m.active), hint: "Add at least one in Settings. Checkout is closed until you do." },
         { label: "A way to pay", required: true, done: isStripeConfigured() || isPayPalConfigured() || s.codEnabled, hint: "Add Stripe or PayPal keys to the hosting environment, or switch on cash on delivery." },
+        { label: "Site address", required: true, done: isSiteUrlReady && Boolean(process.env.NEXT_PUBLIC_SITE_URL), hint: "Set NEXT_PUBLIC_SITE_URL to your https address in the hosting environment, then deploy again. Checkout is closed until you do." },
+        { label: "Daily clean-up secret", required: true, done: Boolean(process.env.CRON_SECRET), hint: "Set CRON_SECRET in the hosting environment. It clears expired orders and retries failed emails." },
         { label: "Order link secret", required: true, done: isOrderLinkConfigured(), hint: "Set ORDER_LINK_SECRET in the hosting environment." },
-        { label: "Contact email", required: true, done: Boolean(s.contactEmail), hint: "Customers must be able to reach you. Add it in Settings." },
-        { label: "Business name and address", required: true, done: Boolean(s.legalName && s.legalAddress), hint: "UK online shops must publish these. Add them in Settings." },
-        { label: "Customer emails", required: false, done: isEmailConfigured(), hint: "Set RESEND_API_KEY and EMAIL_FROM to send confirmations." },
+        { label: "Contact email", required: true, done: Boolean(s.contactEmail), hint: "Customers must be able to reach you. Add it in Settings. Checkout is closed until you do." },
+        { label: "Business name and address", required: true, done: Boolean(s.legalName && s.legalAddress), hint: "UK online shops must publish these. Add them in Settings. Checkout is closed until you do." },
+        { label: "Customer emails", required: true, done: isEmailConfigured(), hint: "Set RESEND_API_KEY and EMAIL_FROM to send confirmations. Until then only test payments work." },
         { label: "Homepage photo", required: false, done: Boolean(s.heroImage), hint: "Add your own photo in Settings." },
       ],
     };
@@ -435,7 +504,7 @@ export async function saveSettings(token: string, input: unknown): Promise<Resul
     if (old && old.path !== parsed.data.heroImage?.path) await deleteFiles([old.path]);
     revalidatePath("/", "layout");
     return null;
-  });
+  }, "Changed settings");
 }
 
 export async function listCoupons(token: string): Promise<Result<Coupon[]>> {
@@ -454,12 +523,12 @@ export async function saveCoupon(token: string, input: unknown): Promise<Result>
       tx.set(ref, { ...parsed.data, timesUsed });
     });
     return null;
-  });
+  }, "Saved a promo code");
 }
 
 export async function deleteCoupon(token: string, code: string): Promise<Result> {
   return asAdmin(token, async () => {
     await db().collection("coupons").doc(checkId(code)).delete();
     return null;
-  });
+  }, `Deleted promo code ${code}`);
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Icon } from "@/components/Icon";
 
@@ -9,6 +9,13 @@ import { Icon } from "@/components/Icon";
 export function Gallery({ images, title }: { images: string[]; title: string }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  // The other photos wait for the first, which would otherwise share its
+  // bandwidth with them on a slow phone. The timer covers a photo that fails.
+  const [showRest, setShowRest] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShowRest(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
 
   if (!images.length)
     return (
@@ -18,7 +25,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
     );
 
   return (
-    <div className="-mx-margin-mobile lg:mx-0">
+    <div className="-mx-margin-mobile md:mx-0">
       <div
         ref={track}
         role="region"
@@ -36,14 +43,21 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
               (i === 0 || (i === images.length - 1 && i % 2 === 1)) && "lg:col-span-2"
             )}
           >
-            <Image
-              src={src}
-              alt={`${title}, photo ${i + 1} of ${images.length}`}
-              fill
-              priority={i === 0}
-              sizes="(min-width: 1024px) 55vw, 100vw"
-              className="object-cover"
-            />
+            {(i === 0 || showRest) && (
+              <Image
+                src={src}
+                alt={`${title}, photo ${i + 1} of ${images.length}`}
+                fill
+                priority={i === 0}
+                onLoad={i === 0 ? () => setShowRest(true) : undefined}
+                sizes={
+                  i === 0 || images.length % 2 === 0 && i === images.length - 1
+                    ? "(min-width: 1024px) 55vw, (min-width: 768px) 48vw, 100vw"
+                    : "(min-width: 1024px) 28vw, (min-width: 768px) 48vw, 100vw"
+                }
+                className="object-cover"
+              />
+            )}
           </div>
         ))}
       </div>

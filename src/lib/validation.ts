@@ -118,7 +118,7 @@ export const categorySchema = z.object({
   sort: z.number().int().min(0).max(999),
 });
 
-const urlOrEmpty = z.union([z.literal(""), z.string().trim().url("Enter a full https:// link.").startsWith("https://")]);
+const urlOrEmpty = z.union([z.literal(""), z.string().trim().url("Enter a full https:// link.").startsWith("https://", "Enter a link that starts with https://")]);
 
 export const settingsSchema = z.object({
   announcement: text(140),

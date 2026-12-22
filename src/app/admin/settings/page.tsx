@@ -114,7 +114,7 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
         <Panel title="Cash on delivery">
           <Check label="Let customers pay in cash on delivery" checked={s.codEnabled} onChange={(e) => { touch(); setS({ ...s, codEnabled: e.target.checked }); }} />
           <p className="mb-4 text-sm text-on-surface-variant">
-            Check that your courier collects cash before you switch this on. Orders are confirmed with nothing paid.
+            Check that your courier collects cash before you switch this on. Orders are confirmed with nothing paid, so someone can take pieces off sale without buying them. Each customer is limited to 2 pieces and one open order.
           </p>
           <Field label="Largest cash order (£)" inputMode="decimal" hint="Leave blank for no limit." value={codMax} onChange={(e) => { touch(); setCodMax(e.target.value); }} />
         </Panel>

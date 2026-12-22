@@ -30,6 +30,8 @@ import {
 import {
   OrderError,
   advanceOrder,
+  closeRefund,
+  countOpenCodOrders,
   createOrder,
   getOrder,
   markCashCollected,
@@ -308,5 +310,60 @@ describe("refunds", () => {
     await completePayment(o.id, paid());
     await advanceOrder(o.id, "cancelled");
     expect((await getOrder(o.id))!.paymentStatus).toBe("refund_pending");
+  });
+
+  it("keeps the rest due after part of it is sent, until someone closes it", async () => {
+    const { order: o } = await startCheckout(order(["a"]));
+    await completePayment(o.id, paid());
+    await advanceOrder(o.id, "cancelled");
+    await expect(closeRefund(o.id)).rejects.toThrow(/part of the refund/);
+    await refundOrder(o.id, 1000);
+    expect((await getOrder(o.id))!.paymentStatus).toBe("refund_pending");
+    await closeRefund(o.id);
+    expect((await getOrder(o.id))!.paymentStatus).toBe("partially_refunded");
+  });
+
+  it("cancels an unsent order that is refunded in full", async () => {
+    const { order: o } = await startCheckout(order(["a"]));
+    await completePayment(o.id, paid());
+    await refundOrder(o.id, 3400);
+    expect((await getOrder(o.id))!.status).toBe("cancelled");
+    expect((await product("a")).stockStatus).toBe("available");
+    expect(await hold("a")).toBeUndefined();
+  });
+
+  it("leaves a sent order as sent when it is refunded in full", async () => {
+    const { order: o } = await startCheckout(order(["a"]));
+    await completePayment(o.id, paid());
+    await advanceOrder(o.id, "dispatched", { courier: "RM", trackingNumber: "", trackingUrl: "" });
+    await refundOrder(o.id, 3400);
+    expect(await getOrder(o.id)).toMatchObject({ status: "dispatched", paymentStatus: "refunded" });
+  });
+});
+
+describe("limits on unpaid orders", () => {
+  it("caps a cash order at two pieces", async () => {
+    await addProduct("c");
+    await expect(createOrder(order(["a", "b", "c"], { paymentMethod: "cod" }))).rejects.toThrow(/up to 2 pieces/);
+  });
+
+  it("spots an open cash order by email or phone", async () => {
+    const o = await createOrder(order(["a"], { paymentMethod: "cod" }));
+    expect(await countOpenCodOrders({ email: "buyer@example.com", phone: "+447000000000" })).toBe(1);
+    expect(await countOpenCodOrders({ email: "x@example.com", phone: "+447700900123" })).toBe(1);
+    expect(await countOpenCodOrders({ email: "x@example.com", phone: "+447000000000" })).toBe(0);
+    await advanceOrder(o.id, "cancelled");
+    expect(await countOpenCodOrders({ email: "buyer@example.com", phone: "+447700900123" })).toBe(0);
+  });
+
+  it("closes a payment page it couldn't save", async () => {
+    const db = getAdminDb();
+    stripe.createStripeSession.mockImplementationOnce(async (o) => {
+      // The order vanishes before its session can be written to it.
+      await db.collection("orders").doc(o.id).delete();
+      return { id: "cs_lost", url: "https://stripe.test/pay" };
+    });
+    await expect(startCheckout(order(["a"]))).rejects.toThrow();
+    expect(stripe.closeStripeSession).toHaveBeenCalledWith("cs_lost");
   });
 });

@@ -1,5 +1,6 @@
 "use server";
 
+import { revokeOrderAccess } from "@/lib/orders/cookies";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { AuthError, requireAuth } from "@/lib/firebase/require-admin";
 import { orderToken } from "@/lib/orders/tokens";
@@ -49,4 +50,9 @@ export async function getMyOrders(
     console.error("[account] getMyOrders failed:", err);
     return { ok: false, error: "We couldn't load your orders. Try again." };
   }
+}
+
+/** Closes order pages on this device when someone signs out of it. */
+export async function forgetOrders(): Promise<void> {
+  await revokeOrderAccess();
 }

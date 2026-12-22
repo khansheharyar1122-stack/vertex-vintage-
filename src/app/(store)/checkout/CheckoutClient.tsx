@@ -23,7 +23,7 @@ import type { PaymentMethod, ShippingMethod } from "@/types";
 const PAYMENT_COPY: Record<PaymentMethod, { title: string; detail: string; button: string }> = {
   stripe: { title: "Card", detail: "Pay on Stripe’s secure page.", button: "Continue to card payment" },
   paypal: { title: "PayPal", detail: "Approve the payment on PayPal.", button: "Continue to PayPal" },
-  cod: { title: "Cash on delivery", detail: "Pay the courier when it arrives.", button: "Place order" },
+  cod: { title: "Cash on delivery", detail: "Pay the courier when it arrives.", button: "Place order and pay on delivery" },
 };
 
 const RETURNED: Record<string, string> = {
@@ -60,7 +60,7 @@ export function CheckoutClient({
   const [coupon, setCoupon] = useState<{ code: string; discountPence: number; forSubtotal: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; field?: string } | null>(null);
+  const [error, setError] = useState<{ message: string; fields?: Record<string, string> } | null>(null);
   const errorBox = useRef<HTMLDivElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -102,22 +102,25 @@ export function CheckoutClient({
   const method = methods.find((m) => m.id === methodId) ?? methods[0];
   const shipping = shippingCost(method, subtotal - discount, { freeShippingOverPence });
   const total = subtotal - discount + shipping;
-  const usable = payments.filter((p) => p.maxPence == null || total <= p.maxPence);
+  const usable = payments.filter(
+    (p) => (p.maxPence == null || total <= p.maxPence) && (p.maxItems == null || lines.length <= p.maxItems)
+  );
   const chosen = usable.find((p) => p.method === payment) ?? usable[0];
 
   const field = (name: keyof Form) => ({
     name,
     value: form[name],
-    error: error?.field === name ? error.message : null,
+    error: error?.fields?.[name] ?? null,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [name]: e.target.value }),
   });
 
-  function fail(message: string, fieldName?: string) {
-    setError({ message, field: fieldName });
+  function fail(message: string, fields?: Record<string, string>) {
+    setError({ message, fields });
     setBusy(false);
     requestAnimationFrame(() => {
-      const input = fieldName ? formRef.current?.querySelector<HTMLInputElement>(`[name="${fieldName}"]`) : null;
-      (input ?? errorBox.current)?.focus();
+      // The first one on the page, which is not the order they were checked in.
+      const inputs = Array.from(formRef.current?.querySelectorAll("input") ?? []);
+      (inputs.find((i) => i.name && fields?.[i.name]) ?? errorBox.current)?.focus();
     });
   }
 
@@ -137,7 +140,7 @@ export function CheckoutClient({
           couponCode: discount ? coupon!.code : undefined,
           expectedTotalPence: total,
         },
-        user ? await user.getIdToken().catch(() => null) : null
+        user ? await user.getIdToken() : null
       );
       if (result.ok) {
         // Full navigation: the destination may be Stripe or PayPal.
@@ -149,7 +152,7 @@ export function CheckoutClient({
         setRecheck(false);
         setTimeout(() => setRecheck(true));
       }
-      fail(result.error, result.field);
+      fail(result.error, result.fields);
     } catch {
       fail("We couldn’t reach the shop. Check your connection and try again.");
     }
@@ -165,14 +168,14 @@ export function CheckoutClient({
     }
   }
 
-  const knownField = Boolean(error?.field && error.field in EMPTY);
+  const wrong = Object.keys(error?.fields ?? {}).filter((k) => k in EMPTY).length;
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="mt-8 grid gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
       <div className="flex flex-col gap-10">
         {returned && RETURNED[returned] && !error && <Notice>{RETURNED[returned]}</Notice>}
         <div ref={errorBox} tabIndex={-1} className="empty:hidden">
-          {error && !knownField && <Notice tone="error">{error.message}</Notice>}
+          {error && !wrong && <Notice tone="error">{error.message}</Notice>}
         </div>
 
         <fieldset className="grid gap-4 sm:grid-cols-2">
@@ -231,7 +234,7 @@ export function CheckoutClient({
               />
             ))}
           </div>
-          {!usable.length && <Notice className="mt-4">This order is over the cash on delivery limit.</Notice>}
+          {!usable.length && <Notice className="mt-4">This order is too big for cash on delivery. Take something out, or contact us.</Notice>}
           {chosen?.testMode && (
             <p className="mt-3 text-sm text-on-surface-variant">Test mode is on. No real money will be taken.</p>
           )}
@@ -309,9 +312,9 @@ export function CheckoutClient({
         <Button type="submit" size="lg" fullWidth className="mt-5" disabled={busy || gone.length > 0 || !chosen}>
           {busy ? "One moment…" : chosen ? `${PAYMENT_COPY[chosen.method].button}, ${formatGBP(total)}` : "No way to pay"}
         </Button>
-        {knownField && (
+        {wrong > 0 && (
           <p role="alert" className="mt-3 text-sm text-error">
-            {error!.message}
+            {wrong === 1 ? "One detail needs" : `${wrong} details need`} fixing above.
           </p>
         )}
         <p className="mt-3 text-sm text-on-surface-variant">

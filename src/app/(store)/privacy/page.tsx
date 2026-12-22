@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BusinessDetails, ContactEmail } from "@/components/BusinessDetails";
 import { InfoPage } from "@/components/InfoPage";
 import { GA_ID, META_PIXEL_ID, TIKTOK_PIXEL_ID } from "@/lib/tracker-ids";
@@ -30,7 +31,7 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <b>Emails about new pieces.</b> Your email address, only if you sign up. We rely on your consent, which
-          you can withdraw at any time by emailing us.
+          you can withdraw at any time on the <Link href="/unsubscribe">unsubscribe page</Link> or by emailing us.
         </li>
         <li>
           <b>Security.</b> A scrambled version of your IP address, kept briefly to block abuse of checkout. We

@@ -44,6 +44,8 @@ export default function AdminHome() {
             <Row href="/admin/orders?view=pack" label="Orders to pack and send" value={d.toPack} />
             <Row href="/admin/orders?view=way" label="On the way" value={d.onTheWay} />
             <Row href="/admin/orders?view=refund" label="Refunds due" value={d.refundsDue} />
+            {d.disputes > 0 && <Row href="/admin/orders?view=dispute" label="Payment disputes" value={d.disputes} />}
+            {d.emailsFailed > 0 && <Row href="/admin/orders?view=email" label="Emails that didn’t send" value={d.emailsFailed} />}
             <Row href="/admin/orders?view=unpaid" label="Waiting for payment" value={d.awaitingPayment} />
             <Row href="/admin/orders?view=cash" label="Cash still to collect" value={formatGBP(d.cashDuePence)} />
           </ul>

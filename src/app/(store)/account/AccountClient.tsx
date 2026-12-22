@@ -6,7 +6,7 @@ import { Badge } from "@/components/Badge";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
-import { getMyOrders, type OrderSummary } from "@/lib/actions/account";
+import { forgetOrders, getMyOrders, type OrderSummary } from "@/lib/actions/account";
 import { signOutUser, subscribeToAuth } from "@/lib/firebase/auth";
 import { formatDate, formatGBP } from "@/lib/format";
 import { ORDER_LABELS } from "@/lib/order-labels";
@@ -62,7 +62,10 @@ export function AccountClient() {
           <h1 className="headline text-4xl">Your orders</h1>
           <p className="mt-2 break-all text-on-surface-variant">{user.email}</p>
         </div>
-        <Button variant="secondary" onClick={() => signOutUser()}>
+        <Button variant="secondary" onClick={async () => {
+            await forgetOrders().catch(() => {});
+            await signOutUser();
+          }}>
           Sign out
         </Button>
       </div>

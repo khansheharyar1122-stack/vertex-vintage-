@@ -14,9 +14,15 @@ const base = {
 export async function grantOrderAccess(orderId: string) {
   (await cookies()).set(`vv_order_${orderId}`, orderToken(orderId), {
     ...base,
-    path: `/order-confirmation/${orderId}`,
+    path: "/",
     maxAge: 60 * 60 * 24 * 60,
   });
+}
+
+/** Forgets every order this browser could open. For signing out. */
+export async function revokeOrderAccess() {
+  const jar = await cookies();
+  for (const c of jar.getAll()) if (c.name.startsWith("vv_order_")) jar.delete(c.name);
 }
 
 /** Async: always await it. An un-awaited promise is truthy and would let anyone in. */

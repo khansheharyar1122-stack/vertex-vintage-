@@ -1,5 +1,5 @@
-import { collection, getDocs } from "firebase/firestore";
-import { getFirebaseDb, isFirebaseConfigured } from "./firebase/client";
+import { collection, getDocsFromServer } from "firebase/firestore";
+import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { Category, Product } from "@/types";
 
 // The house categories. They need no setup: each one appears on the storefront
@@ -29,7 +29,7 @@ export function mergeCategories(stored: Category[]): Category[] {
 export async function getCategories(): Promise<Category[]> {
   if (!isFirebaseConfigured) return CATEGORY_PRESETS;
   try {
-    const snap = await getDocs(collection(getFirebaseDb(), "categories"));
+    const snap = await getDocsFromServer(collection(getFirebaseDb(), "categories"));
     return mergeCategories(
       snap.docs.map((d) => ({
         slug: d.id,
@@ -40,8 +40,7 @@ export async function getCategories(): Promise<Category[]> {
       }))
     );
   } catch (err) {
-    console.error("[categories] read failed:", err);
-    return CATEGORY_PRESETS;
+    return readFailed("categories", err, CATEGORY_PRESETS);
   }
 }
 

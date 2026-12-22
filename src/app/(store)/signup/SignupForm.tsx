@@ -18,7 +18,7 @@ export function SignupForm({ next }: { next: string }) {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (form.password.length < 8) return setError("Use at least 8 characters for your password.");
+    if (form.password.trim().length < 8) return setError("Use at least 8 characters for your password. Spaces at the ends don’t count.");
     setBusy(true);
     const result = await signUp({ ...form, email: form.email.trim(), phone: "" });
     if (result.ok) return router.push(next);

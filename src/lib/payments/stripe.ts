@@ -3,7 +3,7 @@ import Stripe from "stripe";
 import { SITE_NAME, SITE_URL, STRIPE_SESSION_MINUTES } from "@/lib/site";
 import { orderToken } from "@/lib/orders/tokens";
 import type { Order } from "@/types";
-import { liveAllowed, type ProviderPayment } from "./shared";
+import { liveAllowed, ProviderRefusal, type ProviderPayment } from "./shared";
 
 const key = () => process.env.STRIPE_SECRET_KEY ?? "";
 const isLiveKey = () => /^(sk|rk)_live_/.test(key());
@@ -122,7 +122,13 @@ export async function closeStripeSession(sessionId: string): Promise<ProviderPay
 }
 
 export async function refundStripe(ref: string, amountPence: number, idempotencyKey: string) {
-  await stripe().refunds.create({ payment_intent: ref, amount: amountPence }, { idempotencyKey });
+  try {
+    await stripe().refunds.create({ payment_intent: ref, amount: amountPence }, { idempotencyKey });
+  } catch (err) {
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status === 400 || status === 402 || status === 404) throw new ProviderRefusal((err as Error).message);
+    throw err;
+  }
 }
 
 /** Throws unless the signature proves the event came from Stripe. */

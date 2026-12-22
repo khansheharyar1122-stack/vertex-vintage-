@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { useAdminData } from "@/components/admin/AdminShell";
+import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
 import { Loading, OrderBadge, PageHead } from "@/components/admin/ui";
-import { listOrders } from "@/lib/actions/admin";
+import { Button } from "@/components/Button";
+import { findOrders, listOrders } from "@/lib/actions/admin";
 import { formatDate, formatGBP } from "@/lib/format";
 import { METHOD_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
 import type { Order } from "@/types";
@@ -17,6 +18,8 @@ const VIEWS: Record<string, { label: string; test: (o: Order) => boolean }> = {
   way: { label: "On the way", test: (o) => o.status === "dispatched" },
   done: { label: "Delivered", test: (o) => o.status === "delivered" },
   refund: { label: "Refunds due", test: (o) => o.paymentStatus === "refund_pending" },
+  dispute: { label: "Payment disputes", test: (o) => Boolean(o.dispute) },
+  email: { label: "Emails that didn’t send", test: (o) => Boolean(o.emailFailed) },
   cash: { label: "Cash to collect", test: (o) => o.paymentMethod === "cod" && o.paymentStatus === "unpaid" && LIVE.includes(o.status) },
   unpaid: { label: "Waiting for payment", test: (o) => o.status === "pending_payment" },
   closed: { label: "Cancelled, returned or expired", test: (o) => ["cancelled", "returned", "expired"].includes(o.status) },
@@ -28,7 +31,11 @@ function Orders() {
   const [view, setView] = useState(initial in VIEWS ? initial : "");
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
+  const call = useAdmin();
+  const [older, setOlder] = useState<Order[] | null>(null);
+  const canFind = /^vv-[a-z0-9]{8}$|^\S+@\S+$/.test(needle);
   const shown =
+    older ??
     data?.filter(
       (o) =>
         VIEWS[view].test(o) &&
@@ -42,8 +49,8 @@ function Orders() {
     <>
       <PageHead title="Orders" />
       <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_260px]">
-        <input type="search" aria-label="Search orders" placeholder="Order, name, email, postcode or VTX" value={q} onChange={(e) => setQ(e.target.value)} className="field" />
-        <select aria-label="Show" value={view} onChange={(e) => setView(e.target.value)} className="field min-h-[50px]">
+        <input type="search" aria-label="Search orders" placeholder="Order, name, email, postcode or VTX" value={q} onChange={(e) => { setQ(e.target.value); setOlder(null); }} className="field" />
+        <select aria-label="Show" value={view} onChange={(e) => { setView(e.target.value); setOlder(null); }} className="field min-h-[50px]">
           {Object.entries(VIEWS).map(([k, v]) => (
             <option key={k} value={k}>
               {v.label}
@@ -54,7 +61,25 @@ function Orders() {
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !shown.length ? (
-        <p className="py-10 text-on-surface-variant">{data.length ? "No orders match." : "No orders yet."}</p>
+        <div className="py-10 text-on-surface-variant">
+          <p>{data.length ? "No orders match." : "No orders yet."}</p>
+          {data.length >= 500 && !older && (
+            <>
+              <p className="mt-1">This list has your latest 500 orders. For an older one, enter the full order number or email.</p>
+              <Button
+                variant="secondary"
+                className="mt-4"
+                disabled={!canFind}
+                onClick={async () => {
+                  const r = await call(findOrders, needle);
+                  setOlder(r.ok ? r.data : []);
+                }}
+              >
+                Search older orders
+              </Button>
+            </>
+          )}
+        </div>
       ) : (
         <ul className="divide-y divide-outline-variant border-y border-outline-variant">
           {shown.map((o) => (

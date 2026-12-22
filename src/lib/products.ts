@@ -2,19 +2,20 @@ import {
   collection,
   doc,
   getDoc,
-  getDocs,
+  getDocsFromServer,
   limit as limitTo,
   query,
   where,
   type QueryConstraint,
 } from "firebase/firestore";
-import { getFirebaseDb, isFirebaseConfigured } from "./firebase/client";
+import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import { isAvailable, isNewDrop } from "./stock";
 import type { Audience, Condition, Product } from "@/types";
 
 // Firestore-backed catalogue, read through the client SDK so the security
-// rules always apply: a draft can't leak into the storefront. If Firestore is
-// unreachable these return empty results. They never return made-up products.
+// rules always apply: a draft can't leak into the storefront. Reads go
+// to the server, never a local cache, which would look like an empty shop when
+// Firestore can't be reached. They never return made-up products.
 
 export function toProduct(id: string, data: Record<string, unknown>): Product {
   const d = data as Partial<Product>;
@@ -47,7 +48,7 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
 async function readPublished(...extra: QueryConstraint[]): Promise<Product[]> {
   if (!isFirebaseConfigured) return [];
   try {
-    const snap = await getDocs(
+    const snap = await getDocsFromServer(
       query(
         collection(getFirebaseDb(), "products"),
         where("publication", "==", "published"),
@@ -56,8 +57,7 @@ async function readPublished(...extra: QueryConstraint[]): Promise<Product[]> {
     );
     return snap.docs.map((d) => toProduct(d.id, d.data()));
   } catch (err) {
-    console.error("[products] Firestore read failed:", err);
-    return [];
+    return readFailed("products", err, []);
   }
 }
 

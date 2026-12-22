@@ -20,6 +20,18 @@ const config = {
 
 export const isFirebaseConfigured = Boolean(config.apiKey && config.projectId);
 
+/**
+ * What to do when the shop's data can't be read. On a live site we throw, so
+ * visitors get an error page (or the last good copy) and search engines come
+ * back later, instead of a page claiming the piece doesn't exist. A build
+ * carries on with the empty value, because pages refresh themselves later.
+ */
+export function readFailed<T>(what: string, err: unknown, empty: T): T {
+  console.error(`[${what}] Firestore read failed:`, err);
+  if (process.env.NEXT_PHASE === "phase-production-build") return empty;
+  throw new Error(`Couldn't read ${what}.`);
+}
+
 let app: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
 let dbInstance: Firestore | null = null;

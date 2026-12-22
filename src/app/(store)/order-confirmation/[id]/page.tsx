@@ -6,7 +6,7 @@ import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { formatDate, formatGBP } from "@/lib/format";
 import { METHOD_LABELS, ORDER_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
 import { hasOrderAccess } from "@/lib/orders/cookies";
-import { syncStripe } from "@/lib/orders/service";
+import { settleReview, syncStripe } from "@/lib/orders/service";
 import { getOrder } from "@/lib/orders/store";
 import { orderAssistanceLink } from "@/lib/whatsapp";
 import type { OrderStatus } from "@/types";
@@ -22,7 +22,10 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const allowed = isFirebaseAdminConfigured && (await hasOrderAccess(id));
   let order = allowed ? await getOrder(id) : null;
   if (order?.status === "pending_payment") {
-    await syncStripe(order.id).catch((err) => console.error("[orders] sync failed:", err));
+    // Ask the provider directly, in case its message to us is late.
+    const check =
+      order.paymentMethod === "stripe" ? syncStripe(id) : order.paymentStatus === "in_review" ? settleReview(id) : null;
+    await check?.catch((err) => console.error("[orders] sync failed:", err));
     order = await getOrder(order.id);
   }
 
@@ -44,12 +47,17 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const f = order.fulfilment;
   const whatsapp = orderAssistanceLink(order.orderNumber);
 
+  const inReview = order.paymentStatus === "in_review";
   const heading = pending
-    ? "Checking your payment"
+    ? inReview
+      ? "PayPal is reviewing your payment"
+      : "Checking your payment"
     : { confirmed: "Thanks, it’s yours", packing: "We’re packing your order", dispatched: "It’s on its way", delivered: "Delivered", returned: "Returned", cancelled: "This order was cancelled", expired: "This order wasn’t completed" }[
         order.status as Exclude<OrderStatus, "pending_payment">
       ];
-  const message = pending
+  const message = inReview
+    ? "We’re holding your pieces until PayPal decides. This can take a day or more. Please don’t pay again. We’ll email you either way."
+    : pending
     ? "This usually takes a few seconds. You can leave this page; we’ll email you when it’s confirmed."
     : order.status === "confirmed"
       ? cod
@@ -64,7 +72,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   return (
     <div className="wrap pb-20 pt-10 lg:pt-14">
       <OrderEffects
-        pending={pending}
+        pending={pending && !inReview}
         placed={live}
         orderNumber={order.orderNumber}
         totalPence={order.totalPence}

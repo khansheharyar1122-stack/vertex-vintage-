@@ -80,7 +80,12 @@ function Editor({ category, onDone, onCancel }: { category: Category | null; onD
         <Field label="Name" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
         <Field label="Short description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
         <Field label="Position" type="number" min={0} hint="Lower numbers come first." value={form.sort} onChange={(e) => setForm({ ...form, sort: Math.max(0, Math.trunc(Number(e.target.value))) })} />
-        <Check label="Allow on the shop" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+        <div>
+          <Check label="Show this category" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />
+          <p className="text-sm text-on-surface-variant">
+            Switching it off removes the category page. Its pieces still appear in Shop all and search. To hide a piece, unpublish it.
+          </p>
+        </div>
         {error && <Notice tone="error">{error}</Notice>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={busy}>

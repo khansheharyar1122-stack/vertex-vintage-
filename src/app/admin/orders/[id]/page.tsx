@@ -6,10 +6,11 @@ import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
 import { Loading, OrderBadge, PageHead, Panel } from "@/components/admin/ui";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
-import { cancelUnpaid, collectCash, moveOrder, readOrder, refund, saveTracking, type Result } from "@/lib/actions/admin";
+import { cancelUnpaid, collectCash, finishRefund, moveOrder, readOrder, refund, resendOrderEmails, saveTracking, type Result } from "@/lib/actions/admin";
 import { formatDate, formatGBP, parsePounds, penceToInput } from "@/lib/format";
 import { METHOD_LABELS, ORDER_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
 import type { OrderStatus } from "@/types";
@@ -18,26 +19,33 @@ export default function OrderEditor() {
   const params = useParams<{ id: string }>();
   const call = useAdmin();
   const loader = useCallback((token: string) => readOrder(token, params.id), [params.id]);
-  const { data: o, error, reload } = useAdminData(loader);
+  const { data: o, error, loaded, reload } = useAdminData(loader);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [ship, setShip] = useState({ courier: "", trackingNumber: "", trackingUrl: "" });
   const [editTracking, setEditTracking] = useState(false);
   const [refundInput, setRefundInput] = useState<string | null>(null);
 
+  if (loaded && !o)
+    return (
+      <>
+        <PageHead title="Order not found" back={{ href: "/admin/orders", label: "orders" }} />
+        <EmptyState title="That order doesn’t exist" action={<ButtonLink href="/admin/orders">See all orders</ButtonLink>} />
+      </>
+    );
   if (!o) return <Loading error={error} reload={reload} />;
   const order = o;
 
-  async function run(action: () => Promise<Result<unknown>>, done: string) {
+  async function run<T>(action: () => Promise<Result<T>>, done: string | ((data: T) => string)) {
     setBusy(true);
     setMessage(null);
     const r = await action();
     await reload();
     setBusy(false);
-    setMessage(r.ok ? { tone: "success", text: done } : { tone: "error", text: r.error });
+    setMessage(r.ok ? { tone: "success", text: typeof done === "string" ? done : done(r.data) } : { tone: "error", text: r.error });
     return r.ok;
   }
-  const move = (to: OrderStatus, done: string) => run(() => call(moveOrder, order.id, to), done);
+  const move = (to: OrderStatus, done: string | ((r: { refundFailed: boolean }) => string)) => run(() => call(moveOrder, order.id, to), done);
 
   const left = order.paidPence - order.refundedPence;
   const canSend = order.status === "confirmed" || order.status === "packing";
@@ -63,9 +71,31 @@ export default function OrderEditor() {
         </Notice>
       )}
 
+      {order.dispute && (
+        <Notice tone="error" className="mb-4">
+          The customer has disputed this payment ({order.dispute}). Reply in your {METHOD_LABELS[order.paymentMethod] === "PayPal" ? "PayPal" : "Stripe"} account
+          before the deadline.{canSend && " Don’t send the order until it’s settled."}
+        </Notice>
+      )}
+      {order.refundInFlight && (
+        <Notice tone="error" className="mb-4">
+          A refund of {formatGBP(order.refundInFlight.amountPence)} hasn’t been confirmed. Send the same amount again to finish it. It won’t be paid twice.
+        </Notice>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div className="flex flex-col gap-4">
-          {order.status === "pending_payment" && (
+          {order.paymentStatus === "in_review" && (
+            <Panel title="PayPal is reviewing this payment">
+              <p className="mb-4">
+                The pieces stay on hold until PayPal decides. Check your PayPal account, in case it needs you to accept the payment.
+              </p>
+              <Button variant="secondary" disabled={busy} onClick={() => run(() => call(cancelUnpaid, order.id), (r) => (r === "in_review" ? "PayPal is still reviewing it." : "Updated from PayPal."))}>
+                Check with PayPal
+              </Button>
+            </Panel>
+          )}
+          {order.status === "pending_payment" && order.paymentStatus !== "in_review" && (
             <Panel title="Waiting for payment">
               <p className="mb-4">
                 These pieces are held until {order.reservedUntil ? formatDate(order.reservedUntil, true) : "payment"}. They go
@@ -232,7 +262,7 @@ export default function OrderEditor() {
                     if (await run(() => call(refund, order.id, pence), `Refunded ${formatGBP(pence)}.`)) setRefundInput(null);
                   }}
                 >
-                  <Field label="Amount to refund (£)" inputMode="decimal" value={refundInput} onChange={(e) => setRefundInput(e.target.value)} hint={order.paymentMethod === "cod" ? "This only records it. Send the money yourself." : `Up to ${formatGBP(left)}. Goes back to the customer straight away.`} />
+                  <Field label="Amount to refund (£)" inputMode="decimal" value={refundInput} onChange={(e) => setRefundInput(e.target.value)} hint={order.paymentMethod === "cod" ? "This only records it. Send the money yourself." : `Up to ${formatGBP(left)}. Goes back to the customer straight away.${canSend ? " Refunding all of it also cancels the order." : ""}`} />
                   <div className="flex gap-2">
                     <Button type="submit" variant="danger" disabled={busy}>
                       {order.paymentMethod === "cod" ? "Record refund" : "Send refund"}
@@ -243,7 +273,23 @@ export default function OrderEditor() {
                   </div>
                 </form>
               ))}
+            {order.paymentStatus === "refund_pending" && order.refundedPence > 0 && (
+              <Button variant="secondary" fullWidth className="mt-2" disabled={busy} onClick={() => window.confirm(`Keep the remaining ${formatGBP(left)}? The customer won’t be refunded any more.`) && run(() => call(finishRefund, order.id), "Refund marked as finished.")}>
+                No more to refund
+              </Button>
+            )}
           </Panel>
+
+          {(order.emailFailed || canSend || order.status === "dispatched" || order.status === "delivered") && (
+            <Panel title="Emails">
+              <p className="mb-3 text-sm text-on-surface-variant">
+                {order.emailFailed ? "An email to this customer didn’t send." : "Customer can’t find their confirmation?"}
+              </p>
+              <Button variant="secondary" disabled={busy} onClick={() => run(() => call(resendOrderEmails, order.id), "Email sent.")}>
+                {order.emailFailed ? "Try again" : "Send confirmation again"}
+              </Button>
+            </Panel>
+          )}
 
           {(canSend || order.status === "dispatched" || order.status === "delivered") && (
             <Panel title="Something’s changed">
@@ -251,9 +297,9 @@ export default function OrderEditor() {
                 <>
                   <p className="mb-3 text-sm text-on-surface-variant">
                     Cancelling puts the pieces back on sale and emails the customer.
-                    {left > 0 && " You’ll need to send the refund as well."}
+                    {left > 0 && ` It also refunds ${formatGBP(left)}.`}
                   </p>
-                  <Button variant="danger" disabled={busy} onClick={() => window.confirm("Cancel this order?") && move("cancelled", left > 0 ? "Cancelled. Now send the refund." : "Cancelled.")}>
+                  <Button variant="danger" disabled={busy} onClick={() => window.confirm(left > 0 ? `Cancel this order and refund ${formatGBP(left)}?` : "Cancel this order?") && move("cancelled", (r) => (r.refundFailed ? "Cancelled, but the refund didn’t go through. Send it from Payment." : left > 0 ? "Cancelled and refunded." : "Cancelled."))}>
                     Cancel order
                   </Button>
                 </>
@@ -261,7 +307,7 @@ export default function OrderEditor() {
                 <>
                   <p className="mb-3 text-sm text-on-surface-variant">
                     Use this when the pieces are back with you. They become drafts, so you can check them before
-                    selling again.
+                    selling again. The customer gets an email to say they’ve arrived.
                   </p>
                   <Button variant="secondary" disabled={busy} onClick={() => window.confirm("Have the pieces come back to you?") && move("returned", left > 0 ? "Marked as returned. Now send the refund." : "Marked as returned.")}>
                     Mark as returned
@@ -281,6 +327,9 @@ const EVENT_LABELS: Record<string, string> = {
   paid: "Paid",
   tracking: "Tracking changed",
   refunded: "Refund",
+  refund_closed: "Refund finished",
+  in_review: "Payment under review",
+  dispute: "Dispute",
   refund_needed: "Refund needed",
   email_sent: "Email sent",
   email_skipped: "Email not sent",

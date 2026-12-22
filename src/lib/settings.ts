@@ -1,5 +1,5 @@
-import { doc, getDoc } from "firebase/firestore";
-import { getFirebaseDb, isFirebaseConfigured } from "./firebase/client";
+import { doc, getDocFromServer } from "firebase/firestore";
+import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { StoreSettings } from "@/types";
 
 // Nothing is invented here: until the owner fills these in from the admin,
@@ -24,10 +24,9 @@ export const DEFAULT_SETTINGS: StoreSettings = {
 export async function getSettings(): Promise<StoreSettings> {
   if (!isFirebaseConfigured) return DEFAULT_SETTINGS;
   try {
-    const snap = await getDoc(doc(getFirebaseDb(), "settings", "store"));
+    const snap = await getDocFromServer(doc(getFirebaseDb(), "settings", "store"));
     return { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<StoreSettings> | undefined) };
   } catch (err) {
-    console.error("[settings] read failed:", err);
-    return DEFAULT_SETTINGS;
+    return readFailed("settings", err, DEFAULT_SETTINGS);
   }
 }

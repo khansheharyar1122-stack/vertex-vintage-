@@ -7,7 +7,8 @@ import type {
 } from "firebase-admin/firestore";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { applyCoupon, shippingCost } from "@/lib/pricing";
-import { HOLD_MINUTES } from "@/lib/site";
+import { formatGBP } from "@/lib/format";
+import { HOLD_MINUTES, MAX_COD_ITEMS } from "@/lib/site";
 import { effectiveStock } from "@/lib/stock";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import type {
@@ -20,6 +21,7 @@ import type {
   OrderEvent,
   OrderStatus,
   PaymentMethod,
+  PaymentStatus,
   Product,
   StockStatus,
   StoreSettings,
@@ -229,6 +231,8 @@ export async function createOrder(input: NewOrder): Promise<StoredOrder> {
     const isCod = input.paymentMethod === "cod";
     if (isCod && !settings.codEnabled)
       throw new OrderError("Cash on delivery isn't available right now.");
+    if (isCod && items.length > MAX_COD_ITEMS)
+      throw new OrderError(`Cash on delivery is for up to ${MAX_COD_ITEMS} pieces. Choose another way to pay.`);
     if (isCod && settings.codMaxPence != null && totalPence > settings.codMaxPence)
       throw new OrderError("This order is over the cash on delivery limit. Choose another way to pay.");
     if (!isCod && totalPence < 100)
@@ -243,6 +247,7 @@ export async function createOrder(input: NewOrder): Promise<StoredOrder> {
       customer: input.customer,
       shippingAddress: input.shippingAddress,
       items: lines,
+      productIds: input.productIds,
       subtotalPence,
       discountPence,
       couponCode: input.couponCode,
@@ -288,9 +293,48 @@ export async function attachProviderSession(orderId: string, providerSessionId: 
   await orderRef(orderId).update({ providerSessionId, updatedAt: iso() });
 }
 
+/** Unpaid cash orders already open for this person. */
+export async function countOpenCodOrders(customer: Pick<Customer, "email" | "phone">): Promise<number> {
+  const open = db()
+    .collection("orders")
+    .where("paymentMethod", "==", "cod")
+    .where("status", "in", ["confirmed", "packing", "dispatched"] satisfies OrderStatus[]);
+  const [byEmail, byPhone] = await Promise.all([
+    open.where("customer.email", "==", customer.email).limit(1).get(),
+    open.where("customer.phone", "==", customer.phone).limit(1).get(),
+  ]);
+  return byEmail.size + byPhone.size;
+}
+
+/**
+ * Keeps the pieces off sale while PayPal reviews a payment. Each check that
+ * still finds it undecided buys another day.
+ */
+export async function holdForReview(orderId: string): Promise<{ order: StoredOrder; first: boolean }> {
+  return db().runTransaction(async (tx) => {
+    const order = requireOrder(await tx.get(orderRef(orderId)));
+    if (order.status !== "pending_payment") return { order, first: false };
+    const items = await readItems(tx, order.items.map((i) => i.productId));
+    const reservedUntil = iso(Date.now() + 24 * 60 * 60_000);
+    for (const i of ownedBy(orderId, items)) {
+      tx.update(i.product.ref, { stockStatus: "reserved" satisfies StockStatus, reservedUntil });
+      tx.set(holdRef(i.productId), { orderId, reservedUntil } satisfies Hold);
+    }
+    const first = !order.events.some((e) => e.type === "in_review");
+    const patch = {
+      paymentStatus: "in_review" satisfies PaymentStatus as PaymentStatus,
+      reservedUntil,
+      updatedAt: iso(),
+      ...(first ? { events: [...order.events, event("in_review", "PayPal is reviewing the payment")] } : {}),
+    };
+    tx.update(orderRef(orderId), patch);
+    return { order: { ...order, ...patch }, first };
+  });
+}
+
 /**
  * Lets go of an unpaid order's pieces. Does nothing once the order has moved
- * on, or while a PayPal capture is in flight.
+ * on, or while a PayPal capture is in flight or under review.
  */
 export async function releaseOrder(
   orderId: string,
@@ -302,7 +346,8 @@ export async function releaseOrder(
   return db().runTransaction(async (tx) => {
     const order = requireOrder(await tx.get(orderRef(orderId)));
     if (order.status !== "pending_payment") return false;
-    if (!captureFailed && order.paymentStatus === "processing" && (order.reservedUntil ?? "") > iso()) return false;
+    const inFlight = order.paymentStatus === "processing" || order.paymentStatus === "in_review";
+    if (!captureFailed && inFlight && (order.reservedUntil ?? "") > iso()) return false;
     const items = await readItems(tx, order.items.map((i) => i.productId));
     const coupon = await readCoupon(tx, order.couponCode);
 
@@ -468,16 +513,18 @@ export async function advanceOrder(
 export async function updateTracking(
   orderId: string,
   shipping: Pick<Fulfilment, "courier" | "trackingNumber" | "trackingUrl">
-) {
-  await db().runTransaction(async (tx) => {
+): Promise<StoredOrder> {
+  return db().runTransaction(async (tx) => {
     const order = requireOrder(await tx.get(orderRef(orderId)));
     if (order.status !== "dispatched")
       throw new OrderError("Tracking can only be changed while an order is on its way.", "conflict");
-    tx.update(orderRef(orderId), {
+    const patch = {
       fulfilment: { ...order.fulfilment, ...shipping },
       events: [...order.events, event("tracking", `${shipping.courier} ${shipping.trackingNumber}`.trim())],
       updatedAt: iso(),
-    });
+    };
+    tx.update(orderRef(orderId), patch);
+    return { ...order, ...patch };
   });
 }
 
@@ -500,30 +547,118 @@ export async function markCashCollected(orderId: string) {
 }
 
 /**
+ * Claims the right to send one refund. Two admins refunding at once would
+ * otherwise both reach the provider. The same amount again joins the refund
+ * already under way (same key, so the provider pays once); a different amount
+ * has to wait.
+ */
+export async function beginRefund(orderId: string, amountPence: number): Promise<{ order: StoredOrder; key: string }> {
+  return db().runTransaction(async (tx) => {
+    const order = requireOrder(await tx.get(orderRef(orderId)));
+    const left = order.paidPence - order.refundedPence;
+    if (!order.paymentRef || left <= 0) throw new OrderError("There is nothing left to refund.", "conflict");
+    if (!Number.isInteger(amountPence) || amountPence <= 0 || amountPence > left)
+      throw new OrderError("Enter an amount no larger than what's left to refund.");
+    const now = order.refundInFlight;
+    if (now) {
+      if (now.amountPence === amountPence) return { order, key: now.key };
+      throw new OrderError(
+        `A refund of ${formatGBP(now.amountPence)} is still being confirmed. Reload in a moment. If it's still here, send ${formatGBP(now.amountPence)} again to finish it. It won't be paid twice.`,
+        "conflict"
+      );
+    }
+    const key = `refund_${order.id}_${order.refundedPence}_${randomInt(1e9)}`;
+    tx.update(orderRef(orderId), { refundInFlight: { amountPence, key } });
+    return { order, key };
+  });
+}
+
+/** The provider refused, so another refund may be tried. */
+export const abandonRefund = (orderId: string) => orderRef(orderId).update({ refundInFlight: null });
+
+/** For a refund that is meant to be less than what was paid. */
+export async function closeRefund(orderId: string) {
+  await db().runTransaction(async (tx) => {
+    const order = requireOrder(await tx.get(orderRef(orderId)));
+    if (order.paymentStatus !== "refund_pending" || !order.refundedPence)
+      throw new OrderError("Send at least part of the refund first.", "conflict");
+    const kept = formatGBP(order.paidPence - order.refundedPence);
+    tx.update(orderRef(orderId), {
+      paymentStatus: "partially_refunded",
+      events: [...order.events, event("refund_closed", `${kept} not refunded`)],
+      updatedAt: iso(),
+    });
+  });
+}
+
+/** Notes a dispute opened or closed at the provider. Null closes it. */
+export async function recordDispute(orderId: string, dispute: string | null, note: string): Promise<boolean> {
+  return db().runTransaction(async (tx) => {
+    const order = requireOrder(await tx.get(orderRef(orderId)));
+    if (order.events.some((e) => e.type === "dispute" && e.note === note)) return false;
+    tx.update(orderRef(orderId), {
+      dispute,
+      events: [...order.events, event("dispute", note)],
+      updatedAt: iso(),
+    });
+    return true;
+  });
+}
+
+/**
  * Records the running total refunded. Taking the larger figure makes our own
- * refund call and the provider's webhook for it land on the same answer.
+ * refund call and the provider's webhook for it land on the same answer. An
+ * order refunded in full before it was sent is cancelled in the same step, so
+ * it can't be packed by mistake.
  */
 export async function recordRefund(orderId: string, refundedPence: number, note: string) {
   return db().runTransaction(async (tx) => {
     const order = requireOrder(await tx.get(orderRef(orderId)));
     if (refundedPence <= order.refundedPence) return order;
     const total = Math.min(refundedPence, order.paidPence);
+    const full = total >= order.paidPence;
+    const closed = order.status === "cancelled" || order.status === "returned";
+    const cancel = full && (order.status === "confirmed" || order.status === "packing");
     const patch: Partial<StoredOrder> = {
       refundedPence: total,
-      paymentStatus: total >= order.paidPence ? "refunded" : "partially_refunded",
-      events: [...order.events, event("refunded", note)],
+      refundInFlight: null,
+      paymentStatus: full ? "refunded" : closed ? "refund_pending" : "partially_refunded",
+      ...(cancel ? { status: "cancelled" as const } : {}),
+      events: [
+        ...order.events,
+        event("refunded", note),
+        ...(cancel ? [event("cancelled", "Refunded in full before it was sent")] : []),
+      ],
       updatedAt: iso(),
     };
+    if (cancel) {
+      const items = await readItems(tx, order.items.map((i) => i.productId));
+      const coupon = await readCoupon(tx, order.couponCode);
+      releaseItems(tx, orderId, items);
+      giveBackCoupon(tx, order, coupon);
+    }
     tx.update(orderRef(orderId), patch);
     return { ...order, ...patch };
   });
 }
 
-export async function addOrderEvent(orderId: string, type: string, note: string) {
+/** Notes how an email went, and keeps the list of ones that need another try. */
+export async function recordEmail(orderId: string, kind: string, result: "sent" | "skipped" | "failed", note: string) {
   await db().runTransaction(async (tx) => {
     const order = requireOrder(await tx.get(orderRef(orderId)));
-    tx.update(orderRef(orderId), { events: [...order.events, event(type, note)] });
+    const others = (order.failedEmails ?? []).filter((k) => k !== kind);
+    const failedEmails = result === "failed" ? [...others, kind] : others;
+    tx.update(orderRef(orderId), {
+      failedEmails,
+      emailFailed: failedEmails.length > 0,
+      events: [...order.events, event(`email_${result}`, note)],
+    });
   });
+}
+
+export async function listFailedEmails(max = 20): Promise<StoredOrder[]> {
+  const snap = await db().collection("orders").where("emailFailed", "==", true).limit(max).get();
+  return snap.docs.map(requireOrder);
 }
 
 export async function findOrderByPaymentRef(ref: string): Promise<StoredOrder | null> {

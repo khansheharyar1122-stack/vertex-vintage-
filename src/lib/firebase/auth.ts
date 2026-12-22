@@ -9,7 +9,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseDb, isFirebaseConfigured } from "./client";
 
 export { isFirebaseConfigured };
@@ -33,6 +33,28 @@ function friendlyAuthError(code: string): string {
   }
 }
 
+/**
+ * Makes the customer's profile if it isn't there. Failing here mustn't fail
+ * the sign-up, since the account already exists; the next sign-in tries again.
+ * The role is always "customer": the rules refuse anything else, and admins
+ * are made with scripts/set-admin.mjs.
+ */
+async function ensureProfile(user: User, phone = "") {
+  try {
+    const ref = doc(getFirebaseDb(), "users", user.uid);
+    if ((await getDoc(ref)).exists()) return;
+    await setDoc(ref, {
+      fullName: user.displayName ?? "",
+      email: user.email ?? "",
+      phone,
+      role: "customer",
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    console.error("[auth] could not save the profile:", err);
+  }
+}
+
 export async function signUp(params: {
   fullName: string;
   email: string;
@@ -44,17 +66,7 @@ export async function signUp(params: {
     const credential = await createUserWithEmailAndPassword(auth, params.email, params.password);
     await updateProfile(credential.user, { displayName: params.fullName });
 
-    // Customer profile document — role defaults to "customer".
-    // Admin accounts are provisioned separately (Firestore console / Admin SDK
-    // script), never through this public sign-up form.
-    await setDoc(doc(getFirebaseDb(), "users", credential.user.uid), {
-      fullName: params.fullName,
-      email: params.email,
-      phone: params.phone,
-      role: "customer",
-      createdAt: serverTimestamp(),
-    });
-
+    await ensureProfile(credential.user, params.phone);
     return { ok: true, user: credential.user };
   } catch (err) {
     const code = (err as { code?: string }).code ?? "";
@@ -76,6 +88,7 @@ export async function signIn(
   try {
     const auth = getFirebaseAuth();
     const credential = await signInWithEmailAndPassword(auth, email, password);
+    await ensureProfile(credential.user);
     return { ok: true, user: credential.user };
   } catch (err) {
     const code = (err as { code?: string }).code ?? "";
@@ -103,6 +116,8 @@ export async function resetPassword(
     return { ok: true };
   } catch (err) {
     const code = (err as { code?: string }).code ?? "";
+    // Don't reveal whether an address has an account.
+    if (code === "auth/user-not-found") return { ok: true };
     return { ok: false, error: friendlyAuthError(code) };
   }
 }
