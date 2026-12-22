@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BusinessDetails, ContactEmail } from "@/components/BusinessDetails";
 import { InfoPage } from "@/components/InfoPage";
+import { isPayPalConfigured } from "@/lib/payments/paypal";
 import { getSettings } from "@/lib/settings";
 import { HOLD_MINUTES } from "@/lib/site";
 
@@ -28,7 +29,7 @@ export default async function TermsPage() {
       <h2>Ordering</h2>
       <p>
         Adding a piece to your bag doesn’t hold it. It’s held for you for up to {HOLD_MINUTES} minutes once you
-        go to pay by card or PayPal. If the payment isn’t finished in that time, it goes back on sale.
+        go to pay by card{isPayPalConfigured() && " or PayPal"}. If the payment isn’t finished in that time, it goes back on sale.
       </p>
       <p>
         Your order is an offer to buy. We accept it, and a contract is made, when we email you to confirm it. If
@@ -39,8 +40,9 @@ export default async function TermsPage() {
       <h2>Prices and payment</h2>
       <p>
         Prices are in pounds sterling and include any VAT that applies. Delivery is charged separately and shown
-        before you pay. You can pay with the methods shown at checkout. With cash on delivery, the full amount is
-        due when your order arrives, and the piece is yours once you’ve paid for it.
+        before you pay. You can pay with the methods shown at checkout.
+        {s.codEnabled &&
+          " With cash on delivery, the full amount is due when your order arrives, and the piece is yours once you’ve paid for it."}
       </p>
       <h2>Delivery, cancellations and returns</h2>
       <p>

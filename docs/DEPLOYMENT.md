@@ -42,6 +42,8 @@ This account can refund money and read every customer's details. Use a long pass
 
 ## 4. Payments
 
+**Launch plan: cards only.** Set up Stripe, leave every `PAYPAL_*` variable blank, and leave cash on delivery off in Settings. The checkout and the legal pages then mention cards only.
+
 **Stripe.** Set `STRIPE_SECRET_KEY`. Add a webhook to `https://YOUR_DOMAIN/api/webhooks/stripe` for `checkout.session.completed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. Put its signing secret in `STRIPE_WEBHOOK_SECRET`.
 
 **PayPal.** Create a REST app and set the client ID and secret. Add a webhook to `https://YOUR_DOMAIN/api/webhooks/paypal` for `CHECKOUT.ORDER.APPROVED`, `PAYMENT.CAPTURE.COMPLETED`, `PAYMENT.CAPTURE.PENDING`, `PAYMENT.CAPTURE.DENIED`, `PAYMENT.CAPTURE.DECLINED`, `PAYMENT.CAPTURE.REFUNDED`, `PAYMENT.CAPTURE.REVERSED`, `CUSTOMER.DISPUTE.CREATED` and `CUSTOMER.DISPUTE.RESOLVED`. Put its ID in `PAYPAL_WEBHOOK_ID`.

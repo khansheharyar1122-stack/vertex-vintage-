@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BusinessDetails, ContactEmail } from "@/components/BusinessDetails";
 import { InfoPage } from "@/components/InfoPage";
 import { GA_ID, META_PIXEL_ID, TIKTOK_PIXEL_ID } from "@/lib/tracker-ids";
+import { isPayPalConfigured } from "@/lib/payments/paypal";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
@@ -42,13 +43,15 @@ export default async function PrivacyPage() {
         </li>
       </ul>
       <p>
-        We never see or store your card number. Card payments are made on Stripe’s page and PayPal payments on
-        PayPal’s, and each uses your information under its own privacy policy.
+        We never see or store your card number. Card payments are made on Stripe’s page
+        {isPayPalConfigured()
+          ? " and PayPal payments on PayPal’s, and each uses your information under its own privacy policy."
+          : ", which uses your information under its own privacy policy."}
       </p>
       <h2>Who we share it with</h2>
       <p>
         Companies that help us run the shop, only as far as they need it: our hosting provider, Google Firebase
-        (database, sign-in and photos), Stripe and PayPal (payments), our email provider, and the courier
+        (database, sign-in and photos), Stripe{isPayPalConfigured() && " and PayPal"} (payments), our email provider, and the courier
         delivering your order. We may also share information when the law requires it. We don’t sell it.
       </p>
       <p>

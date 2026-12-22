@@ -30,8 +30,8 @@ export default async function ReturnsPage() {
       <p>
         We refund the price of the piece and what you paid for delivery, up to the cost of our cheapest standard
         option. We do this within 14 days of getting the piece back, or of you showing us proof that you’ve sent
-        it if that’s sooner. The money goes back to the way you paid, at no charge to you. For cash on delivery
-        we’ll agree with you how to send it.
+        it if that’s sooner. The money goes back to the way you paid, at no charge to you.
+        {s.codEnabled && " For cash on delivery we’ll agree with you how to send it."}
       </p>
       <p>
         Try pieces on as you would in a shop. If something comes back worn, washed, altered or damaged beyond
