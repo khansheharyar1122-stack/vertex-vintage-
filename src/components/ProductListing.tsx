@@ -1,79 +1,70 @@
-import { getFilteredProducts, type ProductFilters as Filters } from "@/lib/products";
-import { ProductCard } from "@/components/ProductCard";
-import { ProductFilters } from "@/components/ProductFilters";
-import { ProductSort } from "@/components/ProductSort";
+import { AUDIENCES, CONDITIONS, type Audience, type Category, type Condition, type Product } from "@/types";
+import { stockedCategories } from "@/lib/categories";
+import { parsePounds } from "@/lib/format";
+import { filterProducts, sizesIn, type SortKey } from "@/lib/products";
+import { ButtonLink } from "./Button";
+import { EmptyState } from "./EmptyState";
+import { ProductGrid } from "./ProductCard";
+import { ProductFilters } from "./ProductFilters";
 
-export interface ListingSearchParams {
-  sort?: string;
-  sizes?: string;
-  colors?: string;
-  sale?: string;
-  inStock?: string;
-  minPrice?: string;
-  maxPrice?: string;
-}
+export type ListingParams = Record<string, string | string[] | undefined>;
 
-export async function ProductListing({
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const many = (v: string | string[] | undefined) => one(v).split(",").filter(Boolean);
+
+export function ProductListing({
   title,
   description,
-  category,
-  searchParams,
+  products,
+  categories,
+  params,
+  basePath,
 }: {
   title: string;
   description?: string;
-  category?: string;
-  searchParams: ListingSearchParams;
+  products: Product[];
+  categories?: Category[];
+  params: ListingParams;
+  basePath: string;
 }) {
-  const filters: Filters = {
-    category,
-    sort: (searchParams.sort as Filters["sort"]) ?? "featured",
-    sizes: searchParams.sizes?.split(",").filter(Boolean),
-    colors: searchParams.colors?.split(",").filter(Boolean),
-    onSaleOnly: searchParams.sale === "1",
-    inStockOnly: searchParams.inStock === "1",
-    minPrice: searchParams.minPrice ? Number(searchParams.minPrice) : undefined,
-    maxPrice: searchParams.maxPrice ? Number(searchParams.maxPrice) : undefined,
-  };
-
-  const products = await getFilteredProducts(filters);
+  const category = one(params.category);
+  const shown = filterProducts(
+    categories && category ? products.filter((p) => p.category === category) : products,
+    {
+      audience: AUDIENCES.find((a): a is Audience => a === one(params.for)),
+      sizes: many(params.size),
+      conditions: many(params.condition).filter((c): c is Condition => CONDITIONS.includes(c as Condition)),
+      minPence: parsePounds(one(params.min)) ?? undefined,
+      maxPence: parsePounds(one(params.max)) ?? undefined,
+      availableOnly: one(params.available) === "1",
+      sort: one(params.sort) as SortKey,
+    }
+  );
 
   return (
-    <div className="mx-auto max-w-content px-margin-mobile py-10 lg:px-margin">
-      <p className="font-display text-xs font-semibold uppercase tracking-wide text-on-surface-variant">
-        {products.length} Catalogued Pieces
-      </p>
-      <h1 className="mt-1 font-display text-3xl font-bold uppercase text-on-surface sm:text-4xl">
-        {title}
-      </h1>
-      {description && (
-        <p className="mt-2 max-w-lg text-sm text-on-surface-variant">{description}</p>
-      )}
-
-      <div className="mt-8 flex flex-col gap-8 lg:flex-row">
-        <ProductFilters />
-
-        <div className="flex-1">
-          <div className="mb-6 flex items-center justify-end">
-            <ProductSort />
-          </div>
-
-          {products.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-md border border-outline-variant py-20 text-center">
-              <p className="font-display text-sm font-semibold uppercase text-on-surface">
-                No garments matched these filters
-              </p>
-              <p className="text-xs text-on-surface-variant">
-                Try clearing a filter or browsing a different category.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard key={product.id} product={product} />
-              ))}
-            </div>
-          )}
-        </div>
+    <div className="wrap pb-20 pt-10 lg:pt-14">
+      <h1 className="headline text-4xl sm:text-5xl lg:text-6xl">{title}</h1>
+      {description && <p className="mt-4 max-w-xl text-lg text-on-surface-variant">{description}</p>}
+      <div className="mt-8">
+        {products.length === 0 ? (
+          <EmptyState title="Nothing here right now" action={<ButtonLink href="/">Back to the homepage</ButtonLink>}>
+            New pieces are added as they’re found. Sign up below and we’ll email you when they land.
+          </EmptyState>
+        ) : (
+          <ProductFilters
+            sizes={sizesIn(products)}
+            categories={categories && stockedCategories(categories, products)}
+            count={shown.length}
+          >
+            {shown.length ? (
+              <ProductGrid products={shown} />
+            ) : (
+              <EmptyState title="No pieces match" action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}>
+                Try removing a filter or two.
+              </EmptyState>
+            )}
+          </ProductFilters>
+        )}
       </div>
     </div>
   );

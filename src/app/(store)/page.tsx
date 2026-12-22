@@ -1,209 +1,132 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { getNewArrivals } from "@/lib/products";
-import { ProductCard } from "@/components/ProductCard";
-import { TrustBar } from "@/components/TrustBar";
-import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
+import { ButtonLink } from "@/components/Button";
+import { CategoryTile } from "@/components/CategoryTile";
+import { ProductGrid } from "@/components/ProductCard";
+import { CONDITION_GUIDE } from "@/lib/condition-guide";
+import { getCategories, stockedCategories } from "@/lib/categories";
+import { formatGBP } from "@/lib/format";
+import { getShopProducts } from "@/lib/products";
+import { getSettings } from "@/lib/settings";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { JsonLd } from "@/components/JsonLd";
 
-const STATS = [
-  { icon: "star", label: "4.9 / 5.0", sub: "Verified Pakistani buyers" },
-  { icon: "groups", label: "50,000+", sub: "Active Trendora athletes" },
-  { icon: "layers", label: "280 GSM", sub: "Combed heavyweight cotton" },
-  { icon: "local_shipping", label: "48 HR", sub: "Rapid dispatch nationwide" },
-];
-
-const CATEGORIES = [
-  {
-    href: "/category/t-shirts",
-    title: "T-Shirts",
-    desc: "Heavyweight 240GSM combed cotton, dri-fit and oversized silhouettes.",
-  },
-  {
-    href: "/category/trousers",
-    title: "Trousers & Joggers",
-    desc: "4-way stretch tapered fits engineered for all-day movement.",
-  },
-  {
-    href: "/category/sports",
-    title: "Activewear",
-    desc: "Moisture-wicking compression and outerwear for high-output training.",
-  },
-];
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage() {
-  const newArrivals = await getNewArrivals(4);
+  const [products, categories, settings] = await Promise.all([
+    getShopProducts(),
+    getCategories(),
+    getSettings(),
+  ]);
+  // The shop's own photo leads, then a real piece from the rail, then the logo.
+  const lead = settings.heroImage ? null : (products.find((p) => p.featured && p.images[0]) ?? products.find((p) => p.images[0]));
+  const hero = settings.heroImage?.url ?? lead?.images[0].url;
+  const featured = products.filter((p) => p.featured);
+  const rail = [...featured, ...products.filter((p) => !p.featured)].slice(0, 8);
+  const stocked = stockedCategories(categories, products);
 
   return (
     <>
-      {/* Hero */}
-      <section className="relative overflow-hidden bg-surface-container-lowest">
-        <div className="mx-auto grid max-w-content items-center gap-10 px-margin-mobile py-16 lg:grid-cols-2 lg:px-margin lg:py-24">
-          <div>
-            <span className="mb-4 inline-block font-display text-xs font-semibold uppercase tracking-wide text-accent">
-              A New Drop 04 &middot; 2026 Technical Collection
-            </span>
-            <h1 className="font-display text-4xl font-bold uppercase leading-[1.05] text-on-surface sm:text-5xl lg:text-6xl">
-              Engineered Comfort. <span className="text-accent">Unrivaled Fit.</span>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "OnlineStore",
+          name: SITE_NAME,
+          url: SITE_URL,
+          logo: `${SITE_URL}/brand/icon-512.png`,
+          sameAs: [settings.instagram, settings.tiktok].filter(Boolean),
+        }}
+      />
+
+      <section className="bg-ink text-bone">
+        <div className="mx-auto grid max-w-content lg:min-h-[min(80vh,780px)] lg:grid-cols-[1.15fr_1fr]">
+          <div className="flex flex-col justify-end px-margin-mobile pb-10 pt-12 lg:px-margin lg:pb-16">
+            <h1 className="headline text-[clamp(2.4rem,9.2vw,4rem)] lg:text-[clamp(3.25rem,5.3vw,5.25rem)]">
+              Curated vintage. Individual style.
             </h1>
-            <p className="mt-5 max-w-md text-sm leading-relaxed text-on-surface-variant">
-              Next-generation technical fabrics, oversized streetwear silhouettes, and premium
-              athletic apparel built for disciplined performance across Pakistan.
+            <p className="mt-6 max-w-md text-lg text-bone-muted">
+              Streetwear with a past. There’s only one of everything, with its real measurements and any
+              flaws written down.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/category/t-shirts">
-                <Button size="lg">Explore T-Shirts</Button>
-              </Link>
-              <Link href="/category/trousers">
-                <Button variant="secondary" size="lg">
-                  Shop Trousers
-                </Button>
-              </Link>
-            </div>
-
-            <div className="mt-12 grid grid-cols-2 gap-6 sm:grid-cols-4">
-              {STATS.map((stat) => (
-                <div key={stat.label}>
-                  <Icon name={stat.icon} className="text-accent" size={20} />
-                  <p className="mt-1 font-display text-sm font-bold text-on-surface">
-                    {stat.label}
-                  </p>
-                  <p className="text-[11px] text-on-surface-variant">{stat.sub}</p>
-                </div>
-              ))}
+              <ButtonLink href="/products" variant="inverse" size="lg">
+                Shop all
+              </ButtonLink>
+              <ButtonLink href="/new-drops" variant="inverse-outline" size="lg">
+                New drops
+              </ButtonLink>
             </div>
           </div>
-
-          <div className="relative aspect-[4/5] w-full overflow-hidden rounded-md bg-surface-container-high lg:aspect-[3/4]">
-            <Image
-              src="/images/hero-athletes.jpg"
-              alt="Trendora athletes wearing the new technical collection"
-              fill
-              priority
-              className="object-cover"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Curated categories */}
-      <section className="mx-auto max-w-content px-margin-mobile py-16 lg:px-margin">
-        <p className="font-display text-xs font-semibold uppercase tracking-wide text-accent">
-          Editorial Core Experience
-        </p>
-        <h2 className="mt-2 font-display text-2xl font-bold uppercase text-on-surface sm:text-3xl">
-          Curated Athletic Pieces
-        </h2>
-
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat.href}
-              href={cat.href}
-              className="group relative flex aspect-[4/5] flex-col justify-end overflow-hidden rounded-md bg-surface-container-high p-5"
-            >
-              <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-              <div className="relative">
-                <h3 className="font-display text-lg font-bold uppercase text-on-surface">
-                  {cat.title}
-                </h3>
-                <p className="mt-1 max-w-[85%] text-xs text-on-surface-variant">{cat.desc}</p>
-                <span className="mt-3 inline-flex items-center gap-1 font-display text-xs font-semibold uppercase tracking-wide text-accent">
-                  Shop Now
-                  <Icon name="arrow_forward" size={14} />
-                </span>
+          <div className="relative min-h-[88vw] sm:min-h-[60vw] lg:min-h-0">
+            {hero ? (
+              <>
+                <Image src={hero} alt={lead ? lead.title : ""} fill priority sizes="(min-width: 1024px) 46vw, 100vw" className="object-cover" />
+                {lead && (
+                  <Link href={`/products/${lead.slug}`} className="absolute bottom-0 left-0 max-w-[85%] bg-ink px-4 py-3 hover:underline">
+                    <span className="font-semibold">{lead.title}</span>
+                    <span className="ml-3 text-bone-muted">{formatGBP(lead.pricePence)}</span>
+                  </Link>
+                )}
+              </>
+            ) : (
+              <div className="flex h-full items-center justify-center p-10">
+                <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-auto w-full max-w-lg" />
               </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* New arrivals */}
-      <section className="mx-auto max-w-content px-margin-mobile py-16 lg:px-margin">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-bold uppercase text-on-surface sm:text-3xl">
-            New Arrivals
-          </h2>
-          <Link
-            href="/products?sort=newest"
-            className="hidden font-display text-xs font-semibold uppercase tracking-wide text-accent sm:inline-flex"
-          >
-            View All &rarr;
-          </Link>
-        </div>
-
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-4">
-          {newArrivals.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
-      </section>
-
-      {/* Brand story */}
-      <section className="mx-auto grid max-w-content items-center gap-10 px-margin-mobile py-16 lg:grid-cols-2 lg:px-margin">
-        <div className="relative aspect-[4/3] overflow-hidden rounded-md bg-surface-container-high">
-          <Image
-            src="/images/brand-story.jpg"
-            alt="Trendora tailoring process"
-            fill
-            className="object-cover"
-          />
-        </div>
-        <div>
-          <p className="font-display text-xs font-semibold uppercase tracking-wide text-accent">
-            Designed &amp; Engineered in Pakistan
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-bold uppercase leading-tight text-on-surface sm:text-3xl">
-            Designed for precision. Cut for confidence.
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed text-on-surface-variant">
-            Trendora was born from an unapologetic demand for athletic wear that respects modern
-            proportions without sacrificing technical performance. Every piece is developed,
-            tested, and cut close to home &mdash; then stress-tested through daily wear.
-          </p>
-          <div className="mt-6 grid grid-cols-3 gap-4">
-            <div>
-              <p className="font-display text-xl font-bold text-on-surface">100%</p>
-              <p className="text-[11px] text-on-surface-variant">Ethically sourced cotton</p>
-            </div>
-            <div>
-              <p className="font-display text-xl font-bold text-on-surface">24+</p>
-              <p className="text-[11px] text-on-surface-variant">Fit iterations per garment</p>
-            </div>
-            <div>
-              <p className="font-display text-xl font-bold text-on-surface">Zero</p>
-              <p className="text-[11px] text-on-surface-variant">Unlicensed dropship markup</p>
-            </div>
+            )}
           </div>
         </div>
       </section>
 
-      <TrustBar />
-
-      {/* Lookbook */}
-      <section className="mx-auto max-w-content px-margin-mobile py-16 lg:px-margin">
-        <div className="flex items-center justify-between">
-          <h2 className="font-display text-2xl font-bold uppercase text-on-surface sm:text-3xl">
-            #TrendoraClub Lookbook
-          </h2>
-          <span className="hidden font-display text-xs font-semibold uppercase tracking-wide text-on-surface-variant sm:inline">
-            Follow @trendora.athletics
-          </span>
+      <section className="wrap py-16 lg:py-24">
+        <div className="mb-8 flex items-end justify-between gap-4">
+          <h2 className="headline text-3xl lg:text-5xl">On the rail</h2>
+          {rail.length > 0 && (
+            <Link href="/products" className="text-link pb-1">
+              See all {products.length}
+            </Link>
+          )}
         </div>
-        <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div
-              key={i}
-              className="relative aspect-square overflow-hidden rounded-sm bg-surface-container-high"
-            >
-              <Image
-                src={`/images/lookbook-${(i % 5) + 1}.jpg`}
-                alt="Trendora community lookbook"
-                fill
-                className="object-cover"
-              />
-            </div>
-          ))}
+        {rail.length ? (
+          <ProductGrid products={rail} />
+        ) : (
+          <p className="max-w-md border-t border-on-surface pt-6 text-lg text-on-surface-variant">
+            The first pieces are on their way. Sign up below and we’ll email you when they land.
+          </p>
+        )}
+      </section>
+
+      {stocked.length > 1 && (
+        <section className="wrap pb-16 lg:pb-24">
+          <h2 className="headline mb-8 text-3xl lg:text-5xl">Collections</h2>
+          <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
+            {stocked.map((c) => (
+              <li key={c.slug}>
+                <CategoryTile {...c} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="border-t border-outline-variant bg-surface-container-low">
+        <div className="wrap grid gap-10 py-16 lg:grid-cols-[1fr_1.6fr] lg:py-24">
+          <div>
+            <h2 className="headline text-3xl lg:text-4xl">How we grade</h2>
+            <p className="mt-4 max-w-sm text-on-surface-variant">
+              Vintage has lived a little. Each piece gets one of three grades, and anything worth knowing is on
+              its page.
+            </p>
+          </div>
+          <dl className="divide-y divide-outline-variant border-y border-outline-variant">
+            {CONDITION_GUIDE.map((c) => (
+              <div key={c.label} className="grid gap-1 py-5 sm:grid-cols-[10rem_1fr]">
+                <dt className="font-display text-lg font-bold">{c.label}</dt>
+                <dd className="text-on-surface-variant">{c.meaning}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
     </>

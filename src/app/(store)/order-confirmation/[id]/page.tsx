@@ -1,152 +1,168 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import type { Metadata } from "next";
 import Image from "next/image";
-import type { Order } from "@/types";
-import { useOrderStore } from "@/lib/orders";
+import { ButtonLink } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { formatDate, formatGBP } from "@/lib/format";
+import { METHOD_LABELS, ORDER_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
+import { hasOrderAccess } from "@/lib/orders/cookies";
+import { syncStripe } from "@/lib/orders/service";
+import { getOrder } from "@/lib/orders/store";
 import { orderAssistanceLink } from "@/lib/whatsapp";
-import { formatPKR } from "@/lib/format";
-import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
+import type { OrderStatus } from "@/types";
+import { OrderEffects } from "./OrderEffects";
 
-export default function OrderConfirmationPage({ params }: { params: { id: string } }) {
-  const getOrder = useOrderStore((s) => s.getOrder);
-  const [order, setOrder] = useState<Order | null | undefined>(undefined);
+export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
 
-  useEffect(() => {
-    setOrder(getOrder(params.id) ?? null);
-  }, [params.id, getOrder]);
+const STEPS: OrderStatus[] = ["confirmed", "packing", "dispatched", "delivered"];
 
-  if (order === undefined) return null;
-
-  if (order === null) {
-    return (
-      <div className="mx-auto flex max-w-content flex-col items-center gap-4 px-margin-mobile py-24 text-center">
-        <Icon name="error" size={36} className="text-on-surface-variant" />
-        <p className="text-sm text-on-surface-variant">We couldn&apos;t find that order.</p>
-        <Link href="/products">
-          <Button variant="secondary">Continue Shopping</Button>
-        </Link>
-      </div>
-    );
+export default async function OrderPage({ params }: { params: { id: string } }) {
+  const allowed = isFirebaseAdminConfigured && hasOrderAccess(params.id);
+  let order = allowed ? await getOrder(params.id) : null;
+  if (order?.status === "pending_payment") {
+    await syncStripe(order.id).catch((err) => console.error("[orders] sync failed:", err));
+    order = await getOrder(order.id);
   }
 
-  return (
-    <div className="mx-auto max-w-content px-margin-mobile py-10 lg:px-margin">
-      <div className="rounded-md border border-accent bg-accent/10 p-6">
-        <div className="flex items-center gap-3">
-          <Icon name="check_circle" className="text-accent" size={32} />
-          <div>
-            <h1 className="font-display text-xl font-bold uppercase text-on-surface sm:text-2xl">
-              Order Confirmed
-            </h1>
-            <p className="text-xs text-on-surface-variant">
-              Order #{order.orderNumber} &middot; Placed today
-            </p>
-          </div>
-        </div>
+  if (!order)
+    return (
+      <div className="wrap py-16">
+        <h1 className="headline mb-8 text-4xl">We can’t show that order</h1>
+        <EmptyState title="Use the link in your email" action={<ButtonLink href="/account">Go to your account</ButtonLink>}>
+          To keep orders private, they only open from the link in your confirmation email or from the account
+          you ordered with.
+        </EmptyState>
       </div>
+    );
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
-        <div>
-          <h2 className="mb-3 font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-            Ordered Garments &middot; {order.items.length} items
-          </h2>
-          <ul className="flex flex-col gap-4">
-            {order.items.map((line) => (
-              <li
-                key={line.sku}
-                className="flex gap-3 border-b border-outline-variant pb-4"
-              >
-                <div className="relative h-16 w-14 flex-shrink-0 overflow-hidden rounded-sm bg-surface-container-high">
-                  {line.image && (
-                    <Image src={line.image} alt={line.name} fill className="object-cover" />
-                  )}
-                </div>
-                <div className="flex flex-1 items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-on-surface">{line.name}</p>
-                    <p className="text-xs text-on-surface-variant">
-                      {line.color} / {line.size} &middot; Qty {line.quantity}
-                    </p>
-                  </div>
-                  <span className="whitespace-nowrap text-sm font-semibold text-on-surface">
-                    {formatPKR(line.unitPrice * line.quantity)}
-                  </span>
-                </div>
+  const pending = order.status === "pending_payment";
+  const live = STEPS.includes(order.status);
+  const cod = order.paymentMethod === "cod";
+  const a = order.shippingAddress;
+  const f = order.fulfilment;
+  const whatsapp = orderAssistanceLink(order.orderNumber);
+
+  const heading = pending
+    ? "Checking your payment"
+    : { confirmed: "Thanks, it’s yours", packing: "We’re packing your order", dispatched: "It’s on its way", delivered: "Delivered", returned: "Returned", cancelled: "This order was cancelled", expired: "This order wasn’t completed" }[
+        order.status as Exclude<OrderStatus, "pending_payment">
+      ];
+  const message = pending
+    ? "This usually takes a few seconds. You can leave this page; we’ll email you when it’s confirmed."
+    : order.status === "confirmed"
+      ? cod
+        ? `Have ${formatGBP(order.totalPence)} in cash ready for the courier.`
+        : "Your payment went through. We’ll email you when it’s sent."
+      : order.status === "expired" || (order.status === "cancelled" && !order.paidPence)
+        ? "You haven’t been charged."
+        : order.paymentStatus === "refund_pending"
+          ? "Your refund is being processed."
+          : null;
+
+  return (
+    <div className="wrap pb-20 pt-10 lg:pt-14">
+      <OrderEffects
+        pending={pending}
+        placed={live}
+        orderNumber={order.orderNumber}
+        totalPence={order.totalPence}
+        items={order.items}
+      />
+      <h1 className="headline text-4xl sm:text-5xl">{heading}</h1>
+      <p className="mt-4 text-lg text-on-surface-variant">
+        Order {order.orderNumber}, {formatDate(order.createdAt)}
+      </p>
+      {message && <p className="mt-2 max-w-xl text-lg">{message}</p>}
+
+      {live && (
+        <ol className="mt-10 grid grid-cols-4 gap-1.5 sm:gap-3">
+          {STEPS.map((s, i) => {
+            const done = i <= STEPS.indexOf(order!.status);
+            return (
+              <li key={s} aria-current={s === order!.status ? "step" : undefined} className={done ? "border-t-4 border-accent pt-2 text-sm font-semibold" : "border-t-4 border-outline-variant pt-2 text-sm text-on-surface-variant"}>
+                {ORDER_LABELS[s]}
               </li>
-            ))}
-          </ul>
+            );
+          })}
+        </ol>
+      )}
+      {f.dispatchedAt && (
+        <p className="mt-6">
+          Sent with {f.courier} on {formatDate(f.dispatchedAt)}.
+          {f.trackingNumber && (
+            <>
+              {" "}
+              Tracking:{" "}
+              {f.trackingUrl ? (
+                <a href={f.trackingUrl} target="_blank" rel="noopener noreferrer" className="text-link font-semibold">
+                  {f.trackingNumber}
+                </a>
+              ) : (
+                <span className="font-semibold">{f.trackingNumber}</span>
+              )}
+            </>
+          )}
+        </p>
+      )}
 
-          <div className="mt-6">
-            <h2 className="mb-2 font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-              Destination Logistics
-            </h2>
-            <p className="text-sm text-on-surface">{order.shippingAddress.fullName}</p>
-            <p className="text-sm text-on-surface-variant">{order.shippingAddress.phone}</p>
-            <p className="text-sm text-on-surface-variant">
-              {order.shippingAddress.addressLine}
-              {order.shippingAddress.landmark ? `, ${order.shippingAddress.landmark}` : ""}
-            </p>
-            <p className="text-sm text-on-surface-variant">
-              {order.shippingAddress.area ? `${order.shippingAddress.area}, ` : ""}
-              {order.shippingAddress.city}
-            </p>
-          </div>
-        </div>
-
-        <aside className="h-fit rounded-md border border-outline-variant bg-surface-container-lowest p-5">
-          <h2 className="mb-4 font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-            Payment Method &amp; Protocol
-          </h2>
-          <div className="flex items-center gap-2 text-sm text-on-surface">
-            <Icon name="payments" className="text-accent" size={18} />
-            Cash on Delivery (COD)
-          </div>
-
-          <div className="mt-5 flex flex-col gap-2 border-t border-outline-variant pt-4 text-sm">
-            <div className="flex justify-between text-on-surface-variant">
-              <span>Subtotal</span>
-              <span>{formatPKR(order.subtotal)}</span>
-            </div>
-            {order.discount > 0 && (
-              <div className="flex justify-between text-accent">
-                <span>Discount</span>
-                <span>−{formatPKR(order.discount)}</span>
+      <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_360px]">
+        <ul className="divide-y divide-outline-variant border-y border-outline-variant">
+          {order.items.map((l) => (
+            <li key={l.productId} className="flex gap-4 py-4">
+              <div className="relative h-28 w-[88px] flex-shrink-0 bg-surface-container">
+                {l.image && <Image src={l.image} alt="" fill sizes="88px" className="object-cover" />}
               </div>
-            )}
-            <div className="flex justify-between text-on-surface-variant">
-              <span>Shipping</span>
-              <span>{order.shipping === 0 ? "Free" : formatPKR(order.shipping)}</span>
+              <div className="flex-1">
+                <p className="font-semibold">{l.title}</p>
+                <p className="mt-1 text-sm text-on-surface-variant">
+                  Size {l.sizeLabel}, {l.condition}. {l.sku}
+                </p>
+              </div>
+              <span className="font-semibold">{formatGBP(l.pricePence)}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-col gap-8">
+          <dl className="border-t border-on-surface pt-4">
+            {[
+              ["Subtotal", formatGBP(order.subtotalPence)],
+              ...(order.discountPence ? [["Discount", `−${formatGBP(order.discountPence)}`]] : []),
+              [order.shippingMethod.name, order.shippingPence ? formatGBP(order.shippingPence) : "Free"],
+              ["Total", formatGBP(order.totalPence)],
+              ...(order.refundedPence ? [["Refunded", formatGBP(order.refundedPence)]] : []),
+            ].map(([k, v]) => (
+              <div key={k} className={`flex justify-between py-1 ${k === "Total" ? "font-bold" : ""}`}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between py-1 text-on-surface-variant">
+              <dt>{METHOD_LABELS[order.paymentMethod]}</dt>
+              <dd>{cod && order.paymentStatus === "unpaid" && live ? "Pay on delivery" : PAYMENT_LABELS[order.paymentStatus]}</dd>
             </div>
-            <div className="mt-2 flex justify-between border-t border-outline-variant pt-3 font-display text-base font-bold text-on-surface">
-              <span>Total Payable</span>
-              <span className="text-accent">{formatPKR(order.total)}</span>
-            </div>
+          </dl>
+          <div>
+            <h2 className="mb-1 font-semibold">Delivering to</h2>
+            <address className="not-italic text-on-surface-variant">
+              {[order.customer.name, a.line1, a.line2, a.city, a.county, a.postcode].filter(Boolean).map((x, i) => (
+                <span key={i} className="block">
+                  {x}
+                </span>
+              ))}
+            </address>
           </div>
-
-          <div className="mt-6 flex flex-col gap-2">
-            {orderAssistanceLink(order.orderNumber) && (
-              <a
-                href={orderAssistanceLink(order.orderNumber)!}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-sm border border-outline-variant py-3 text-xs font-display font-semibold uppercase tracking-wide text-on-surface hover:border-accent hover:text-accent"
-              >
-                <Icon name="chat" size={16} /> Order Assistance via WhatsApp
+          <div className="flex flex-col gap-2">
+            {whatsapp && (
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="text-link py-2">
+                Ask about this order on WhatsApp
               </a>
             )}
-            <Link href="/account">
-              <Button variant="secondary" fullWidth>
-                View My Orders
-              </Button>
-            </Link>
-            <Link href="/products">
-              <Button fullWidth>Continue Shopping</Button>
-            </Link>
+            <ButtonLink href="/products" variant="secondary">
+              Keep browsing
+            </ButtonLink>
           </div>
-        </aside>
+        </div>
       </div>
     </div>
   );

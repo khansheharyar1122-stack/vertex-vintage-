@@ -1,25 +1,32 @@
+import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
+import { ButtonLink } from "@/components/Button";
+
+export const metadata: Metadata = { title: "Page not found" };
 
 export default function NotFound() {
   return (
-    <div className="mx-auto flex max-w-content flex-col items-center gap-4 px-margin-mobile py-24 text-center">
-      <Icon name="error" size={40} className="text-on-surface-variant" />
-      <h1 className="font-display text-2xl font-bold uppercase text-on-surface">
-        404 — Garment Not Found
-      </h1>
-      <p className="max-w-sm text-sm text-on-surface-variant">
-        The page you&apos;re looking for doesn&apos;t exist or may have been moved.
-      </p>
-      <div className="flex gap-3">
-        <Link href="/">
-          <Button>Back to Home</Button>
-        </Link>
-        <Link href="/products">
-          <Button variant="secondary">Shop All</Button>
+    <main className="flex min-h-dvh flex-col bg-ink text-bone">
+      <div className="wrap w-full py-4">
+        <Link href="/" aria-label="Vertex Vintage home">
+          <Image src="/brand/mark.png" alt="" width={444} height={276} className="h-10 w-auto" />
         </Link>
       </div>
-    </div>
+      <div className="wrap flex w-full flex-1 flex-col items-start justify-center gap-5 pb-24">
+        <h1 className="headline text-4xl sm:text-6xl">That page isn’t here</h1>
+        <p className="max-w-md text-lg text-bone-muted">
+          The link may be old, or the piece may have been taken down.
+        </p>
+        <div className="flex gap-3">
+          <ButtonLink href="/products" variant="inverse">
+            Shop all
+          </ButtonLink>
+          <ButtonLink href="/" variant="inverse-outline">
+            Homepage
+          </ButtonLink>
+        </div>
+      </div>
+    </main>
   );
 }

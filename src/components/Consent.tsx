@@ -6,14 +6,11 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
   CONSENT_EVENT,
-  GA_ID,
-  META_PIXEL_ID,
-  TIKTOK_PIXEL_ID,
-  hasTrackers,
   readConsent,
   saveConsent,
   type Consent as Choice,
 } from "@/lib/analytics";
+import { GA_ID, META_PIXEL_ID, TIKTOK_PIXEL_ID, hasTrackers } from "@/lib/tracker-ids";
 import { Button } from "./Button";
 
 const OPEN_EVENT = "vertex:cookie-settings";

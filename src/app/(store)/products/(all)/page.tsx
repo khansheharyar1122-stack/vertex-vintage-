@@ -1,0 +1,17 @@
+import type { Metadata } from "next";
+import { ProductListing, type ListingParams } from "@/components/ProductListing";
+import { getCategories } from "@/lib/categories";
+import { getShopProducts } from "@/lib/products";
+
+export const metadata: Metadata = {
+  title: "Shop all vintage",
+  description: "Every piece for sale at Vertex Vintage: tees, sweatshirts, jackets, denim and more. One of each.",
+  alternates: { canonical: "/products" },
+};
+
+export default async function AllProductsPage({ searchParams }: { searchParams: ListingParams }) {
+  const [products, categories] = await Promise.all([getShopProducts(), getCategories()]);
+  return (
+    <ProductListing title="Shop all" products={products} categories={categories} params={searchParams} basePath="/products" />
+  );
+}

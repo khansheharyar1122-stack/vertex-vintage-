@@ -1,134 +1,170 @@
 "use client";
 
-import { useRouter, useSearchParams, usePathname } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState, useTransition } from "react";
 import clsx from "clsx";
+import { CONDITIONS } from "@/types";
+import { Icon } from "./Icon";
 
-const SIZES = ["XS", "S", "M", "L", "XL", "XXL", "One Size"];
-const COLORS = [
-  { name: "Matte Black", hex: "#1c1c1c" },
-  { name: "Carbon Grey", hex: "#4a4a4a" },
-  { name: "Onyx Black", hex: "#141414" },
-  { name: "Olive", hex: "#4b4d34" },
-  { name: "Navy", hex: "#1b2230" },
-  { name: "White", hex: "#f2f2f2" },
-  { name: "Stealth Grey", hex: "#6b6b6b" },
+const SORTS = [
+  { value: "newest", label: "Newest" },
+  { value: "price-asc", label: "Price, low to high" },
+  { value: "price-desc", label: "Price, high to low" },
+];
+const AUDIENCE = [
+  { value: "", label: "Everything" },
+  { value: "men", label: "Men" },
+  { value: "women", label: "Women" },
 ];
 
-export function ProductFilters() {
+const chip = (on: boolean) =>
+  clsx(
+    "min-h-10 rounded-[2px] border px-3 text-sm",
+    on ? "border-ink bg-ink text-bone" : "border-outline-variant bg-surface-container-lowest hover:border-on-surface"
+  );
+
+export function ProductFilters({
+  sizes,
+  categories,
+  count,
+  children,
+}: {
+  sizes: string[];
+  /** Left out on category pages, where the category is already chosen. */
+  categories?: { slug: string; title: string }[];
+  count: number;
+  children: React.ReactNode;
+}) {
   const router = useRouter();
   const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const params = useSearchParams();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
 
-  const activeSizes = searchParams.get("sizes")?.split(",").filter(Boolean) ?? [];
-  const activeColors = searchParams.get("colors")?.split(",").filter(Boolean) ?? [];
-  const onSale = searchParams.get("sale") === "1";
-  const inStock = searchParams.get("inStock") === "1";
+  const get = (k: string) => params.get(k) ?? "";
+  const list = (k: string) => get(k).split(",").filter(Boolean);
 
-  function updateParam(key: string, value: string | null) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (value === null) {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
-    router.push(`${pathname}?${params.toString()}`);
+  function set(changes: Record<string, string>) {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(changes)) v ? next.set(k, v) : next.delete(k);
+    const q = next.toString();
+    start(() => router.push(q ? `${pathname}?${q}` : pathname, { scroll: false }));
   }
+  const toggle = (k: string, v: string) => {
+    const now = list(k);
+    set({ [k]: (now.includes(v) ? now.filter((x) => x !== v) : [...now, v]).join(",") });
+  };
 
-  function toggleInList(key: string, current: string[], value: string) {
-    const next = current.includes(value)
-      ? current.filter((v) => v !== value)
-      : [...current, value];
-    updateParam(key, next.length ? next.join(",") : null);
-  }
-
-  function clearAll() {
-    router.push(pathname);
-  }
-
-  const activeCount =
-    activeSizes.length + activeColors.length + (onSale ? 1 : 0) + (inStock ? 1 : 0);
+  const keys = ["for", "category", "size", "condition", "min", "max", "available"];
+  const active = keys.reduce((n, k) => n + (k === "size" || k === "condition" ? list(k).length : get(k) ? 1 : 0), 0);
 
   return (
-    <aside className="w-full lg:w-60 lg:flex-shrink-0">
-      <div className="mb-4 flex items-center justify-between">
-        <p className="font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-          Attributes
+    <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-10">
+      <div className="mb-6 flex items-center justify-between gap-3 border-y border-outline-variant py-2 lg:col-span-2 lg:mb-8">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="filters"
+          onClick={() => setOpen((v) => !v)}
+          className="flex min-h-11 items-center gap-2 font-semibold lg:hidden"
+        >
+          <Icon name="tune" size={20} /> Filter{active > 0 && ` (${active})`}
+        </button>
+        <p aria-live="polite" className="hidden text-sm text-on-surface-variant sm:block">
+          {count} {count === 1 ? "piece" : "pieces"}
         </p>
-        {activeCount > 0 && (
-          <button
-            onClick={clearAll}
-            className="text-[11px] font-medium uppercase tracking-wide text-accent"
+        <label className="flex items-center gap-2 text-sm">
+          <span className="hidden sm:inline">Sort by</span>
+          <select
+            aria-label="Sort by"
+            value={get("sort") || "newest"}
+            onChange={(e) => set({ sort: e.target.value === "newest" ? "" : e.target.value })}
+            className="min-h-11 bg-transparent pr-1 text-base font-semibold"
           >
-            Clear All ({activeCount})
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div id="filters" className={clsx("mb-8 flex-col gap-7 lg:flex", open ? "flex" : "hidden")}>
+        <Group label="Shop for">
+          {AUDIENCE.map((a) => (
+            <button key={a.label} type="button" aria-pressed={get("for") === a.value} className={chip(get("for") === a.value)} onClick={() => set({ for: a.value })}>
+              {a.label}
+            </button>
+          ))}
+        </Group>
+        {categories && categories.length > 1 && (
+          <Group label="Category">
+            {categories.map((c) => (
+              <button key={c.slug} type="button" aria-pressed={get("category") === c.slug} className={chip(get("category") === c.slug)} onClick={() => set({ category: get("category") === c.slug ? "" : c.slug })}>
+                {c.title}
+              </button>
+            ))}
+          </Group>
+        )}
+        {sizes.length > 0 && (
+          <Group label="Label size">
+            {sizes.map((s) => (
+              <button key={s} type="button" aria-pressed={list("size").includes(s)} className={chip(list("size").includes(s))} onClick={() => toggle("size", s)}>
+                {s}
+              </button>
+            ))}
+          </Group>
+        )}
+        <Group label="Condition">
+          {CONDITIONS.map((c) => (
+            <button key={c} type="button" aria-pressed={list("condition").includes(c)} className={chip(list("condition").includes(c))} onClick={() => toggle("condition", c)}>
+              {c}
+            </button>
+          ))}
+        </Group>
+        <form
+          key={`${get("min")}-${get("max")}`}
+          onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            set({ min: String(f.get("min")), max: String(f.get("max")) });
+          }}
+        >
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Price (£)</legend>
+            <div className="flex items-center gap-2">
+              <input name="min" type="number" min="0" inputMode="numeric" aria-label="Lowest price" placeholder="From" defaultValue={get("min")} className="field min-w-0 !py-2" />
+              <input name="max" type="number" min="0" inputMode="numeric" aria-label="Highest price" placeholder="To" defaultValue={get("max")} className="field min-w-0 !py-2" />
+              <button type="submit" className={chip(false)}>
+                Go
+              </button>
+            </div>
+          </fieldset>
+        </form>
+        <label className="flex min-h-10 items-center gap-3 text-sm">
+          <input type="checkbox" className="h-5 w-5 accent-accent" checked={get("available") === "1"} onChange={(e) => set({ available: e.target.checked ? "1" : "" })} />
+          Hide pieces on hold
+        </label>
+        {active > 0 && (
+          <button type="button" className="min-h-10 self-start text-sm underline underline-offset-4" onClick={() => set(Object.fromEntries(keys.map((k) => [k, ""])))}>
+            Clear all filters
           </button>
         )}
       </div>
 
-      <div className="mb-6">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
-          Availability
-        </p>
-        <label className="flex items-center gap-2 py-1 text-sm text-on-surface">
-          <input
-            type="checkbox"
-            checked={inStock}
-            onChange={() => updateParam("inStock", inStock ? null : "1")}
-            className="accent-accent"
-          />
-          In Stock
-        </label>
-        <label className="flex items-center gap-2 py-1 text-sm text-on-surface">
-          <input
-            type="checkbox"
-            checked={onSale}
-            onChange={() => updateParam("sale", onSale ? null : "1")}
-            className="accent-accent"
-          />
-          On Sale
-        </label>
+      <div aria-busy={pending} className={clsx("transition-opacity", pending && "opacity-50")}>
+        {children}
       </div>
+    </div>
+  );
+}
 
-      <div className="mb-6">
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
-          Technical Sizing
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {SIZES.map((size) => (
-            <button
-              key={size}
-              onClick={() => toggleInList("sizes", activeSizes, size)}
-              className={clsx(
-                "rounded-sm border px-3 py-1.5 text-xs font-semibold",
-                activeSizes.includes(size)
-                  ? "border-accent bg-accent text-on-accent"
-                  : "border-outline-variant text-on-surface hover:border-on-surface"
-              )}
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-on-surface-variant">
-          Color Palette
-        </p>
-        <div className="flex flex-wrap gap-2">
-          {COLORS.map((color) => (
-            <button
-              key={color.name}
-              onClick={() => toggleInList("colors", activeColors, color.name)}
-              title={color.name}
-              className={clsx(
-                "h-7 w-7 rounded-full border-2",
-                activeColors.includes(color.name) ? "border-accent" : "border-transparent"
-              )}
-              style={{ backgroundColor: color.hex }}
-            />
-          ))}
-        </div>
-      </div>
-    </aside>
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      <p className="mb-2 text-sm font-semibold">{label}</p>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
   );
 }

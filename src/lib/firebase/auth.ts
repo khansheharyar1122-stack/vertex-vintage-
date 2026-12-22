@@ -21,7 +21,7 @@ function friendlyAuthError(code: string): string {
     case "auth/invalid-email":
       return "That email address looks invalid.";
     case "auth/weak-password":
-      return "Password should be at least 6 characters.";
+      return "Choose a longer password.";
     case "auth/user-not-found":
     case "auth/wrong-password":
     case "auth/invalid-credential":
@@ -62,7 +62,7 @@ export async function signUp(params: {
       return {
         ok: false,
         error:
-          "Firebase isn't configured in this environment yet. Add your project credentials to .env.local to enable real sign-up.",
+          "Accounts aren't available right now. Please try again later.",
       };
     }
     return { ok: false, error: friendlyAuthError(code) };
@@ -83,7 +83,7 @@ export async function signIn(
       return {
         ok: false,
         error:
-          "Firebase isn't configured in this environment yet. Add your project credentials to .env.local to enable real sign-in.",
+          "Accounts aren't available right now. Please try again later.",
       };
     }
     return { ok: false, error: friendlyAuthError(code) };
