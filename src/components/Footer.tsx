@@ -1,94 +1,83 @@
+import Image from "next/image";
 import Link from "next/link";
+import type { StoreSettings } from "@/types";
+import { SITE_NAME, TAGLINE } from "@/lib/site";
+import { CookieSettingsButton } from "./Consent";
 import { NewsletterForm } from "./NewsletterForm";
 
 const COLUMNS = [
   {
-    title: "Curated Collections",
+    title: "Shop",
     links: [
-      { href: "/products", label: "All Technical Wear" },
-      { href: "/category/sale", label: "Compression & Tees" },
-      { href: "/category/trousers", label: "Performance Trousers" },
-      { href: "/category/sports", label: "Athletic Outerwear" },
-      { href: "/products?sort=newest", label: "New Releases" },
+      { href: "/products", label: "Shop all" },
+      { href: "/new-drops", label: "New drops" },
+      { href: "/collections", label: "Collections" },
+      { href: "/wishlist", label: "Wishlist" },
     ],
   },
   {
-    title: "Customer Care",
+    title: "Help",
     links: [
-      { href: "/account", label: "Track Your Order" },
-      { href: "/account", label: "Shipping & Delivery" },
-      { href: "/account", label: "Exchange Portal" },
-      { href: "/account", label: "Size Advisory Chart" },
-      { href: "/account", label: "WhatsApp Support" },
+      { href: "/contact", label: "Contact" },
+      { href: "/shipping", label: "Delivery" },
+      { href: "/returns", label: "Returns and refunds" },
+      { href: "/account", label: "Your orders" },
+    ],
+  },
+  {
+    title: "Vertex Vintage",
+    links: [
+      { href: "/about", label: "About us" },
+      { href: "/privacy", label: "Privacy policy" },
+      { href: "/terms", label: "Terms and conditions" },
     ],
   },
 ];
 
-export function Footer() {
+export function Footer({ settings }: { settings: StoreSettings }) {
+  const social = [
+    { href: settings.instagram, label: "Instagram" },
+    { href: settings.tiktok, label: "TikTok" },
+  ].filter((s) => s.href);
+
   return (
-    <footer className="border-t border-outline-variant bg-background">
-      <div className="mx-auto max-w-content px-margin-mobile py-10 lg:px-margin">
-        <div className="mb-8 flex flex-col gap-3 border-b border-outline-variant pb-8 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="font-display text-sm font-semibold uppercase tracking-wide text-on-surface">
-              Join the Insider Registry
-            </p>
-            <p className="text-xs text-on-surface-variant">
-              Receive priority early access to drops before public inventory sells out.
-            </p>
+    <footer className="bg-ink text-bone">
+      <div className="wrap py-14">
+        <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr]">
+          <div className="flex flex-col gap-10">
+            <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-48" />
+            <NewsletterForm />
           </div>
-          <NewsletterForm />
-        </div>
-
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
-          <div className="col-span-2 lg:col-span-1">
-            <p className="font-display text-base font-bold uppercase tracking-wide text-on-surface">
-              Trendora Athletics
-            </p>
-            <p className="mt-2 text-xs leading-relaxed text-on-surface-variant">
-              High-performance technical apparel and performance garments crafted for unyielding
-              momentum and disciplined lifestyle.
-            </p>
-          </div>
-          {COLUMNS.map((col) => (
-            <div key={col.title}>
-              <p className="font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-                {col.title}
-              </p>
-              <ul className="mt-3 flex flex-col gap-2">
-                {col.links.map((link) => (
-                  <li key={link.label}>
-                    <Link
-                      href={link.href}
-                      className="text-xs text-on-surface-variant hover:text-on-surface"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <div>
-            <p className="font-display text-xs font-semibold uppercase tracking-wide text-on-surface">
-              Region &amp; Currency
-            </p>
-            <p className="mt-3 text-xs text-on-surface-variant">
-              Pakistan (PKR Rs.)
-              <br />
-              Nationwide Cash on Delivery Enabled
-            </p>
-            <p className="mt-3 flex items-center gap-1 text-xs text-on-surface-variant">
-              Secure 256-bit checkout
-            </p>
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            {COLUMNS.map((col) => (
+              <nav key={col.title} aria-label={col.title}>
+                <p className="mb-2 font-semibold">{col.title}</p>
+                <ul>
+                  {col.links.map((l) => (
+                    <li key={l.href}>
+                      <Link href={l.href} className="block py-1.5 text-bone-muted hover:text-bone">
+                        {l.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
           </div>
         </div>
-
-        <div className="mt-10 flex flex-col gap-2 border-t border-outline-variant pt-6 text-[11px] text-on-surface-variant sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} Trendora Athletics. All rights reserved.</p>
-          <div className="flex gap-4">
-            <Link href="/">Privacy Policy</Link>
-            <Link href="/">Terms of Service</Link>
+        <div className="mt-12 flex flex-col gap-3 border-t border-ink-line pt-6 text-sm text-bone-muted sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <p>
+            © {new Date().getFullYear()} {settings.legalName || SITE_NAME}. {TAGLINE}
+            {settings.companyNumber && ` Company no. ${settings.companyNumber}.`}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            {social.map((s) => (
+              <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="py-1 hover:text-bone">
+                {s.label}
+              </a>
+            ))}
+            <CookieSettingsButton />
+            <span>Delivering across the UK. Prices in GBP.</span>
           </div>
         </div>
       </div>

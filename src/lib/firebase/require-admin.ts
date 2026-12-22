@@ -18,7 +18,7 @@ export class AuthError extends Error {
 export async function requireAuth(idToken: string | undefined | null) {
   if (!idToken) throw new AuthError("Not signed in.");
   try {
-    return await getAdminAuth().verifyIdToken(idToken);
+    return await getAdminAuth().verifyIdToken(idToken, true);
   } catch {
     throw new AuthError("Your session is invalid or has expired. Please sign in again.");
   }

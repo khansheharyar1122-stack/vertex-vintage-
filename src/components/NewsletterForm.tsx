@@ -1,36 +1,58 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { subscribe } from "@/lib/actions/newsletter";
+import { Button } from "./Button";
 
 export function NewsletterForm() {
-  const [status, setStatus] = useState<"idle" | "submitted">("idle");
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  if (result?.ok) return <p role="status">{result.message}</p>;
 
   return (
     <form
-      className="flex w-full max-w-sm gap-2 sm:w-auto"
-      onSubmit={(e) => {
+      className="w-full max-w-md"
+      onSubmit={async (e) => {
         e.preventDefault();
-        setStatus("submitted");
+        setBusy(true);
+        setResult(
+          await subscribe(email).catch(() => ({ ok: false, message: "That didn't work. Please try again." }))
+        );
+        setBusy(false);
       }}
     >
-      {status === "submitted" ? (
-        <p className="py-2 text-xs text-accent">You&apos;re on the list &mdash; welcome to Trendora.</p>
-      ) : (
-        <>
-          <input
-            type="email"
-            required
-            placeholder="Enter your email"
-            className="w-full rounded-sm border border-outline bg-surface-container px-4 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:border-accent focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="whitespace-nowrap rounded-sm bg-accent px-4 py-2 font-display text-xs font-semibold uppercase text-on-accent"
-          >
-            Submit
-          </button>
-        </>
+      <label htmlFor="newsletter-email" className="mb-2 block text-sm">
+        Get an email when new pieces drop
+      </label>
+      <div className="flex gap-2">
+        <input
+          id="newsletter-email"
+          type="email"
+          required
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="min-w-0 flex-1 rounded-[2px] border border-bone-muted bg-transparent px-3.5 py-2.5 text-base text-bone"
+        />
+        <Button type="submit" variant="inverse" disabled={busy}>
+          {busy ? "Signing up…" : "Sign up"}
+        </Button>
+      </div>
+      {result && !result.ok && (
+        <p role="alert" className="mt-2 text-sm">
+          {result.message}
+        </p>
       )}
+      <p className="mt-2 text-sm text-bone-muted">
+        Unsubscribe whenever you like. See our{" "}
+        <Link href="/privacy" className="underline underline-offset-4">
+          privacy policy
+        </Link>
+        .
+      </p>
     </form>
   );
 }

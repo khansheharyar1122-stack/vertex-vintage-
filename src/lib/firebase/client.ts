@@ -4,9 +4,10 @@
 // instance; client components (auth forms, cart) use it in the browser.
 // The Firebase JS SDK v9+ modular API supports both environments.
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
-import { getStorage, type FirebaseStorage } from "firebase/storage";
+import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
+import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
+import { EMULATOR_HOST, emulatorsEnabled } from "./config";
 
 const config = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -37,16 +38,26 @@ function getApp(): FirebaseApp {
 }
 
 export function getFirebaseAuth(): Auth {
-  if (!authInstance) authInstance = getAuth(getApp());
+  if (!authInstance) {
+    authInstance = getAuth(getApp());
+    if (emulatorsEnabled)
+      connectAuthEmulator(authInstance, `http://${EMULATOR_HOST}:9099`, { disableWarnings: true });
+  }
   return authInstance;
 }
 
 export function getFirebaseDb(): Firestore {
-  if (!dbInstance) dbInstance = getFirestore(getApp());
+  if (!dbInstance) {
+    dbInstance = getFirestore(getApp());
+    if (emulatorsEnabled) connectFirestoreEmulator(dbInstance, EMULATOR_HOST, 8080);
+  }
   return dbInstance;
 }
 
 export function getFirebaseStorage(): FirebaseStorage {
-  if (!storageInstance) storageInstance = getStorage(getApp());
+  if (!storageInstance) {
+    storageInstance = getStorage(getApp());
+    if (emulatorsEnabled) connectStorageEmulator(storageInstance, EMULATOR_HOST, 9199);
+  }
   return storageInstance;
 }

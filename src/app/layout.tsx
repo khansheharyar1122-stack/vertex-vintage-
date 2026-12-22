@@ -1,59 +1,42 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
-import { CartDrawer } from "@/components/CartDrawer";
+import { SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+
+// Self-hosted, so visitors' browsers never contact a font service.
+const archivo = localFont({
+  src: "../fonts/archivo-latin-wdth.woff2",
+  variable: "--font-archivo",
+  weight: "100 900",
+  display: "swap",
+  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
+});
+
+const description =
+  "One-off vintage streetwear, delivered across the UK. Every piece is measured, graded and photographed, flaws included.";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.trendora.pk"),
-  title: {
-    default: "Trendora Athletics | Style, Comfort, You",
-    template: "%s | Trendora Athletics",
+  metadataBase: new URL(SITE_URL),
+  title: { default: `${SITE_NAME} | ${TAGLINE}`, template: `%s | ${SITE_NAME}` },
+  description,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_GB",
+    title: SITE_NAME,
+    description,
+    images: [{ url: "/brand/og.png", width: 1200, height: 630, alt: SITE_NAME }],
   },
-  description:
-    "Technical apparel and performance garments engineered for movement and disciplined lifestyle. Nationwide cash on delivery across Pakistan.",
+  twitter: { card: "summary_large_image" },
+  verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = { themeColor: "#0a0a0a" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      {/* eslint-disable @next/next/no-page-custom-font --
-          This rule targets Pages Router's pages/_document.js; it false-positives
-          here because App Router's documented pattern is <link> tags in
-          app/layout.tsx. See https://nextjs.org/docs/app/building-your-application/optimizing/fonts */}
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-          rel="stylesheet"
-        />
-        <style>{`
-          :root {
-            --font-space-grotesk: "Space Grotesk", sans-serif;
-            --font-hanken-grotesk: "Hanken Grotesk", sans-serif;
-          }
-        `}</style>
-      </head>
-      {/* eslint-enable @next/next/no-page-custom-font */}
-      <body>
-        <Header />
-        <main>{children}</main>
-        <Footer />
-        <CartDrawer />
-      </body>
+    <html lang="en-GB" className={archivo.variable}>
+      <body>{children}</body>
     </html>
   );
 }

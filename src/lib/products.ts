@@ -3,238 +3,153 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit as limitTo,
   query,
   where,
-  type DocumentData,
-  type QueryDocumentSnapshot,
+  type QueryConstraint,
 } from "firebase/firestore";
 import { getFirebaseDb, isFirebaseConfigured } from "./firebase/client";
-import type { Product, ProductVariant } from "@/types";
+import { isAvailable, isNewDrop } from "./stock";
+import type { Audience, Condition, Product } from "@/types";
 
-// Real Firestore-backed catalog. Every function below degrades gracefully —
-// if Firestore isn't configured or a read fails, it logs a warning and
-// returns an empty result rather than throwing or fabricating data. Per the
-// project rule: an empty/error state is always preferable to fake products.
+// Firestore-backed catalogue, read through the client SDK so the security
+// rules always apply: a draft can't leak into the storefront. If Firestore is
+// unreachable these return empty results. They never return made-up products.
 
-function toIso(value: unknown, fallback: string): string {
-  if (value && typeof value === "object" && "toDate" in value) {
-    return (value as { toDate: () => Date }).toDate().toISOString();
-  }
-  if (typeof value === "string") return value;
-  return fallback;
-}
-
-function mapDoc(snap: QueryDocumentSnapshot<DocumentData>): Product {
-  const data = snap.data();
-  const now = new Date().toISOString();
+export function toProduct(id: string, data: Record<string, unknown>): Product {
+  const d = data as Partial<Product>;
   return {
-    id: snap.id,
-    name: data.name ?? "",
-    slug: data.slug ?? snap.id,
-    description: data.description ?? "",
-    category: data.category ?? "t-shirts",
-    subcategory: data.subcategory ?? "",
-    images: Array.isArray(data.images) ? data.images : [],
-    price: Number(data.price ?? 0),
-    salePrice: data.salePrice != null ? Number(data.salePrice) : null,
-    discountPercent: data.discountPercent != null ? Number(data.discountPercent) : null,
-    sku: data.sku ?? "",
-    status: data.status ?? "active",
-    featured: Boolean(data.featured),
-    newArrival: Boolean(data.newArrival),
-    bestSeller: Boolean(data.bestSeller),
-    colors: Array.isArray(data.colors) ? data.colors : [],
-    sizes: Array.isArray(data.sizes) ? data.sizes : [],
-    variants: Array.isArray(data.variants) ? (data.variants as ProductVariant[]) : [],
-    rating: Number(data.rating ?? 0),
-    reviewCount: Number(data.reviewCount ?? 0),
-    createdAt: toIso(data.createdAt, now),
-    updatedAt: toIso(data.updatedAt, now),
+    id,
+    sku: d.sku ?? "",
+    slug: d.slug ?? id,
+    title: d.title ?? "",
+    description: d.description ?? "",
+    brand: d.brand ?? "",
+    category: d.category ?? "",
+    audience: d.audience ?? "unisex",
+    sizeLabel: d.sizeLabel ?? "",
+    colour: d.colour ?? "",
+    measurements: d.measurements ?? {},
+    condition: d.condition ?? "Good",
+    flaws: d.flaws ?? [],
+    pricePence: Number(d.pricePence ?? 0),
+    images: d.images ?? [],
+    publication: d.publication ?? "draft",
+    stockStatus: d.stockStatus ?? "available",
+    reservedUntil: d.reservedUntil ?? null,
+    featured: Boolean(d.featured),
+    publishedAt: d.publishedAt ?? null,
+    createdAt: d.createdAt ?? "",
+    updatedAt: d.updatedAt ?? "",
   };
 }
 
-function productsCollection() {
-  return collection(getFirebaseDb(), "products");
-}
-
-/** Wraps a Firestore read so any failure (no config, offline, permission
- * error, etc.) degrades to an empty result instead of throwing into the UI
- * or — worse — falling back to fake data. */
-async function safeQuery(...clauses: Parameters<typeof where>[]): Promise<Product[]> {
-  if (!isFirebaseConfigured) {
-    console.warn("[products] Firebase isn't configured — returning an empty catalog.");
-    return [];
-  }
+async function readPublished(...extra: QueryConstraint[]): Promise<Product[]> {
+  if (!isFirebaseConfigured) return [];
   try {
-    const constraints = clauses.map((c) => where(...c));
-    const snap = await getDocs(query(productsCollection(), ...constraints));
-    return snap.docs.map(mapDoc);
+    const snap = await getDocs(
+      query(
+        collection(getFirebaseDb(), "products"),
+        where("publication", "==", "published"),
+        ...extra
+      )
+    );
+    return snap.docs.map((d) => toProduct(d.id, d.data()));
   } catch (err) {
     console.error("[products] Firestore read failed:", err);
     return [];
   }
 }
 
-export async function getAllProducts(): Promise<Product[]> {
-  return safeQuery(["status", "==", "active"]);
+const newestFirst = (a: Product, b: Product) =>
+  (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "");
+
+/** Published pieces that are for sale or on hold in someone's checkout. */
+export async function getShopProducts(category?: string): Promise<Product[]> {
+  const products = await readPublished(
+    where("stockStatus", "in", ["available", "reserved"]),
+    ...(category ? [where("category", "==", category)] : [])
+  );
+  return products.sort(newestFirst);
 }
 
+export async function getNewDrops(): Promise<Product[]> {
+  return (await getShopProducts()).filter((p) => isNewDrop(p));
+}
+
+/** Any published piece, sold ones included, so old links still resolve. */
 export async function getProductBySlug(slug: string): Promise<Product | null> {
-  if (!isFirebaseConfigured) return null;
-  try {
-    const snap = await getDocs(query(productsCollection(), where("slug", "==", slug)));
-    const found = snap.docs[0];
-    if (!found || found.data().status !== "active") return null;
-    return mapDoc(found);
-  } catch (err) {
-    console.error("[products] getProductBySlug failed:", err);
-    return null;
-  }
+  return (await readPublished(where("slug", "==", slug), limitTo(1)))[0] ?? null;
 }
 
-export async function getFeaturedProducts(): Promise<Product[]> {
-  return safeQuery(["status", "==", "active"], ["featured", "==", true]);
+/** Looks pieces up one by one. Unpublished or deleted ids are left out. */
+export async function getProductsByIds(ids: string[]): Promise<Product[]> {
+  if (!isFirebaseConfigured || !ids.length) return [];
+  const db = getFirebaseDb();
+  const found = await Promise.all(
+    ids.map(async (id) => {
+      try {
+        const snap = await getDoc(doc(db, "products", id));
+        return snap.exists() ? toProduct(snap.id, snap.data()) : null;
+      } catch (err) {
+        // The rules refuse drafts, which is the same as "not on sale".
+        if ((err as { code?: string }).code === "permission-denied") return null;
+        throw err;
+      }
+    })
+  );
+  return found.filter((p): p is Product => p !== null);
 }
 
-export async function getNewArrivals(limit = 8): Promise<Product[]> {
-  const products = await safeQuery(["status", "==", "active"], ["newArrival", "==", true]);
-  return products.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1)).slice(0, limit);
-}
-
-export async function getBestSellers(limit = 8): Promise<Product[]> {
-  const products = await safeQuery(["status", "==", "active"], ["bestSeller", "==", true]);
-  return products.slice(0, limit);
-}
+export type SortKey = "newest" | "price-asc" | "price-desc";
 
 export interface ProductFilters {
-  category?: string;
-  subcategory?: string;
-  minPrice?: number;
-  maxPrice?: number;
+  audience?: Audience;
   sizes?: string[];
-  colors?: string[];
-  onSaleOnly?: boolean;
-  inStockOnly?: boolean;
-  sort?: "featured" | "newest" | "price-asc" | "price-desc" | "best-selling";
+  conditions?: Condition[];
+  minPence?: number;
+  maxPence?: number;
+  availableOnly?: boolean;
+  sort?: SortKey;
 }
 
-export function totalStock(product: Product): number {
-  return product.variants.reduce((sum, v) => sum + v.stock, 0);
-}
-
-export function effectivePrice(product: Product): number {
-  return product.salePrice ?? product.price;
-}
-
-// Firestore can only efficiently narrow by a single indexed equality clause
-// here (category) before running into composite-index / multi-inequality
-// limits with the rest (price range, size/color array membership, sale,
-// stock, sort). Per the brief's explicit allowance: fetch the narrowest safe
-// Firestore query, then apply the remaining filters/sort in-memory. This is
-// fine at catalog sizes where "all active products in a category" is a
-// small result set; a larger catalog would want Algolia/Typesense instead
-// (see original brief's search section — deliberately not introduced here).
-export async function getFilteredProducts(filters: ProductFilters): Promise<Product[]> {
-  let results = filters.category
-    ? await safeQuery(["status", "==", "active"], ["category", "==", filters.category])
-    : await getAllProducts();
-
-  if (filters.subcategory) {
-    results = results.filter((p) => p.subcategory === filters.subcategory);
-  }
-  if (filters.minPrice != null) {
-    results = results.filter((p) => effectivePrice(p) >= filters.minPrice!);
-  }
-  if (filters.maxPrice != null) {
-    results = results.filter((p) => effectivePrice(p) <= filters.maxPrice!);
-  }
-  if (filters.sizes?.length) {
-    results = results.filter((p) => p.sizes.some((s) => filters.sizes!.includes(s)));
-  }
-  if (filters.colors?.length) {
-    results = results.filter((p) => p.colors.some((c) => filters.colors!.includes(c.name)));
-  }
-  if (filters.onSaleOnly) {
-    results = results.filter((p) => p.salePrice != null);
-  }
-  if (filters.inStockOnly) {
-    results = results.filter((p) => totalStock(p) > 0);
-  }
-
-  switch (filters.sort) {
-    case "newest":
-      results.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
-      break;
-    case "price-asc":
-      results.sort((a, b) => effectivePrice(a) - effectivePrice(b));
-      break;
-    case "price-desc":
-      results.sort((a, b) => effectivePrice(b) - effectivePrice(a));
-      break;
-    case "best-selling":
-      results.sort((a, b) => Number(b.bestSeller) - Number(a.bestSeller));
-      break;
-    default:
-      results.sort((a, b) => Number(b.featured) - Number(a.featured));
-  }
-
-  return results;
-}
-
-// No Firestore full-text search here — same reasoning as getFilteredProducts
-// above. Fetches the (small) active catalog and matches in-memory.
-export async function searchProducts(query: string): Promise<Product[]> {
-  const q = query.trim().toLowerCase();
-  if (!q) return [];
-  const all = await getAllProducts();
-  return all.filter(
+// Filters run in memory over the live shop. That is right for a one-of-one
+// store, where only unsold pieces are ever loaded; a catalogue in the many
+// thousands would want a search service instead.
+export function filterProducts(products: Product[], f: ProductFilters): Product[] {
+  const out = products.filter(
     (p) =>
-      p.name.toLowerCase().includes(q) ||
-      p.category.toLowerCase().includes(q) ||
-      p.subcategory.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q)
+      // Unisex pieces belong in both the Men and Women views.
+      (!f.audience || p.audience === f.audience || p.audience === "unisex") &&
+      (!f.sizes?.length || f.sizes.includes(p.sizeLabel)) &&
+      (!f.conditions?.length || f.conditions.includes(p.condition)) &&
+      (f.minPence == null || p.pricePence >= f.minPence) &&
+      (f.maxPence == null || p.pricePence <= f.maxPence) &&
+      (!f.availableOnly || isAvailable(p))
+  );
+  if (f.sort === "price-asc") out.sort((a, b) => a.pricePence - b.pricePence);
+  else if (f.sort === "price-desc") out.sort((a, b) => b.pricePence - a.pricePence);
+  else out.sort(newestFirst);
+  return out;
+}
+
+const SIZE_ORDER = ["XXS", "XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL"];
+
+/** Label sizes present in this set, letter sizes first, then the rest in order. */
+export function sizesIn(products: Product[]): string[] {
+  const rank = (s: string) => {
+    const i = SIZE_ORDER.indexOf(s.toUpperCase());
+    return i < 0 ? SIZE_ORDER.length : i;
+  };
+  return Array.from(new Set(products.map((p) => p.sizeLabel).filter(Boolean))).sort(
+    (a, b) => rank(a) - rank(b) || a.localeCompare(b, "en", { numeric: true })
   );
 }
 
-export interface ResolvedVariant {
-  product: Product;
-  variant: ProductVariant;
-}
-
-/** Public/client-side lookup by SKU — used for display only (e.g. showing
- * "3 left"). NOT the trust boundary for checkout; see
- * src/lib/actions/place-order.ts, which re-resolves via the Admin SDK. */
-export async function findVariantBySku(sku: string): Promise<ResolvedVariant | null> {
-  if (!isFirebaseConfigured) return null;
-  try {
-    const snap = await getDocs(query(productsCollection(), where("sku", "==", sku)));
-    for (const docSnap of snap.docs) {
-      const product = mapDoc(docSnap);
-      const variant = product.variants.find((v) => v.sku === sku);
-      if (variant) return { product, variant };
-    }
-    // SKU might belong to a variant rather than the product doc itself —
-    // fall back to scanning all active products.
-    const all = await getAllProducts();
-    for (const product of all) {
-      const variant = product.variants.find((v) => v.sku === sku);
-      if (variant) return { product, variant };
-    }
-    return null;
-  } catch (err) {
-    console.error("[products] findVariantBySku failed:", err);
-    return null;
-  }
-}
-
-export async function getProductById(id: string): Promise<Product | null> {
-  if (!isFirebaseConfigured) return null;
-  try {
-    const snap = await getDoc(doc(productsCollection(), id));
-    if (!snap.exists()) return null;
-    return mapDoc(snap as QueryDocumentSnapshot<DocumentData>);
-  } catch (err) {
-    console.error("[products] getProductById failed:", err);
-    return null;
-  }
+/** Every word must appear somewhere in the piece's details. */
+export function matchesSearch(p: Product, q: string): boolean {
+  const haystack = [p.title, p.brand, p.category.replace(/-/g, " "), p.colour, p.sku, p.sizeLabel, p.description]
+    .join(" ")
+    .toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every((word) => haystack.includes(word));
 }

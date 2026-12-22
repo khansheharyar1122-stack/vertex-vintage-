@@ -1,94 +1,110 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
-import { Icon } from "./Icon";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import clsx from "clsx";
 import { useCartStore } from "@/lib/cart-store";
+import { useHydrated } from "@/lib/use-hydrated";
+import { Icon } from "./Icon";
 
-const NAV_LINKS = [
-  { href: "/", label: "Home" },
-  { href: "/products", label: "Shop All" },
-  { href: "/category/t-shirts", label: "T-Shirts" },
-  { href: "/category/trousers", label: "Trousers" },
-  { href: "/category/sports", label: "Sports" },
-  { href: "/products?sort=newest", label: "New Arrivals" },
-  { href: "/products?sort=best-selling", label: "Best Sellers" },
+const NAV = [
+  { href: "/products", label: "Shop all" },
+  { href: "/new-drops", label: "New drops" },
+  { href: "/collections", label: "Collections" },
+  { href: "/about", label: "About" },
+];
+const SECONDARY = [
+  { href: "/wishlist", label: "Wishlist" },
+  { href: "/account", label: "Account" },
+  { href: "/contact", label: "Contact" },
 ];
 
-export function Header() {
+const iconLink =
+  "flex h-11 w-11 items-center justify-center text-bone transition-colors hover:text-accent-light";
+
+export function Header({ announcement }: { announcement: string }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const openCart = useCartStore((s) => s.open);
-  const itemCount = useCartStore((s) => s.itemCount());
+  const pathname = usePathname();
+  const openBag = useCartStore((s) => s.open);
+  const count = useCartStore((s) => s.lines.length);
+  const hydrated = useHydrated();
+  const shown = hydrated ? count : 0;
+
+  useEffect(() => setMenuOpen(false), [pathname]);
 
   return (
-    <header className="sticky top-0 z-40 bg-background">
-      <div className="hidden items-center justify-center bg-accent px-4 py-2 text-center text-[11px] font-display font-semibold uppercase tracking-wide text-on-accent sm:flex">
-        Free nationwide delivery on orders over Rs. 3,500 &middot; Cash on delivery available
-      </div>
+    <header className="sticky top-0 z-40 bg-ink text-bone">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-bone focus:px-4 focus:py-2 focus:text-ink"
+      >
+        Skip to content
+      </a>
+      {announcement && (
+        <p className="border-b border-ink-line px-4 py-2 text-center text-sm">{announcement}</p>
+      )}
 
-      <div className="mx-auto flex max-w-content items-center justify-between gap-4 border-b border-outline-variant px-margin-mobile py-4 lg:px-margin">
-        <Link href="/" className="font-display text-lg font-bold tracking-wide text-on-surface">
-          TRENDORA <span className="text-accent">ATHLETICS</span>
+      <div className="wrap flex h-16 items-center justify-between gap-3 lg:h-[72px]">
+        <Link href="/" className="flex items-center gap-3" aria-label="Vertex Vintage home">
+          <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-9 w-auto lg:h-10" />
+          <Image
+            src="/brand/wordmark.png"
+            alt=""
+            width={732}
+            height={150}
+            priority
+            className="hidden h-7 w-auto min-[400px]:block lg:h-8"
+          />
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex">
-          {NAV_LINKS.map((link) => (
+        <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
+          {NAV.map((l) => (
             <Link
-              key={link.href}
-              href={link.href}
-              className="font-display text-xs font-semibold uppercase tracking-wide text-on-surface-variant transition-colors hover:text-on-surface"
+              key={l.href}
+              href={l.href}
+              aria-current={pathname === l.href ? "page" : undefined}
+              className={clsx(
+                "border-b py-1 text-[15px] font-medium transition-colors hover:border-bone",
+                pathname === l.href ? "border-bone" : "border-transparent"
+              )}
             >
-              {link.label}
+              {l.label}
             </Link>
           ))}
-          <Link
-            href="/category/sale"
-            className="font-display text-xs font-semibold uppercase tracking-wide text-accent"
-          >
-            Sale
-          </Link>
         </nav>
 
-        <div className="flex items-center gap-1">
-          <Link
-            href="/search"
-            aria-label="Search"
-            className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high"
-          >
+        <div className="-mr-2.5 flex items-center">
+          <Link href="/search" aria-label="Search" className={iconLink}>
             <Icon name="search" />
           </Link>
-          <Link
-            href="/account"
-            aria-label="Account"
-            className="hidden h-9 w-9 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high sm:flex"
-          >
+          <Link href="/account" aria-label="Account" className={clsx(iconLink, "hidden sm:flex")}>
             <Icon name="person" />
           </Link>
-          <Link
-            href="/wishlist"
-            aria-label="Wishlist"
-            className="hidden h-9 w-9 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high sm:flex"
-          >
+          <Link href="/wishlist" aria-label="Wishlist" className={clsx(iconLink, "hidden sm:flex")}>
             <Icon name="favorite" />
           </Link>
           <button
             type="button"
-            aria-label="Open cart"
-            onClick={openCart}
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high"
+            onClick={openBag}
+            aria-label={`Shopping bag, ${shown} ${shown === 1 ? "item" : "items"}`}
+            className={clsx(iconLink, "relative")}
           >
             <Icon name="shopping_bag" />
-            {itemCount > 0 && (
-              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-on-accent">
-                {itemCount}
+            {shown > 0 && (
+              <span className="absolute right-0.5 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-bone px-1 text-[11px] font-bold text-ink">
+                {shown}
               </span>
             )}
           </button>
           <button
             type="button"
-            aria-label="Toggle menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
             onClick={() => setMenuOpen((v) => !v)}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-on-surface hover:bg-surface-container-high lg:hidden"
+            className={clsx(iconLink, "lg:hidden")}
           >
             <Icon name={menuOpen ? "close" : "menu"} />
           </button>
@@ -96,17 +112,23 @@ export function Header() {
       </div>
 
       {menuOpen && (
-        <nav className="flex flex-col border-b border-outline-variant bg-background px-margin-mobile py-3 lg:hidden">
-          {[...NAV_LINKS, { href: "/category/sale", label: "Sale" }].map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMenuOpen(false)}
-              className="border-b border-outline-variant/40 py-3 font-display text-sm font-semibold uppercase tracking-wide text-on-surface last:border-none"
-            >
-              {link.label}
+        <nav
+          id="mobile-menu"
+          aria-label="Main"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-ink-line bg-ink px-margin-mobile pb-8 pt-2 lg:hidden"
+        >
+          {NAV.map((l) => (
+            <Link key={l.href} href={l.href} className="headline block border-b border-ink-line py-4 text-2xl">
+              {l.label}
             </Link>
           ))}
+          <div className="mt-4 flex flex-wrap gap-x-6">
+            {SECONDARY.map((l) => (
+              <Link key={l.href} href={l.href} className="py-3 text-bone-muted">
+                {l.label}
+              </Link>
+            ))}
+          </div>
         </nav>
       )}
     </header>

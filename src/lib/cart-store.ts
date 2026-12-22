@@ -2,7 +2,8 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { CartLine } from "@/types";
+import type { CartLine, Product } from "@/types";
+import { MAX_BAG_ITEMS } from "./site";
 
 interface CartState {
   lines: CartLine[];
@@ -10,46 +11,51 @@ interface CartState {
   open: () => void;
   close: () => void;
   addLine: (line: CartLine) => void;
-  removeLine: (sku: string) => void;
-  setQuantity: (sku: string, quantity: number) => void;
-  clear: () => void;
-  subtotal: () => number;
-  itemCount: () => number;
+  removeLines: (productIds: string[]) => void;
+  /** Refreshes prices and titles from the live catalogue. */
+  sync: (products: Product[]) => void;
+}
+
+export function toCartLine(p: Product): CartLine {
+  return {
+    productId: p.id,
+    slug: p.slug,
+    sku: p.sku,
+    title: p.title,
+    image: p.images[0]?.url ?? "",
+    sizeLabel: p.sizeLabel,
+    condition: p.condition,
+    pricePence: p.pricePence,
+  };
 }
 
 export const useCartStore = create<CartState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       lines: [],
       isOpen: false,
       open: () => set({ isOpen: true }),
       close: () => set({ isOpen: false }),
       addLine: (line) =>
-        set((state) => {
-          const existing = state.lines.find((l) => l.sku === line.sku);
-          if (existing) {
-            return {
-              lines: state.lines.map((l) =>
-                l.sku === line.sku ? { ...l, quantity: l.quantity + line.quantity } : l
-              ),
-              isOpen: true,
-            };
-          }
-          return { lines: [...state.lines, line], isOpen: true };
-        }),
-      removeLine: (sku) =>
-        set((state) => ({ lines: state.lines.filter((l) => l.sku !== sku) })),
-      setQuantity: (sku, quantity) =>
-        set((state) => ({
+        set((s) => ({
+          isOpen: true,
           lines:
-            quantity <= 0
-              ? state.lines.filter((l) => l.sku !== sku)
-              : state.lines.map((l) => (l.sku === sku ? { ...l, quantity } : l)),
+            s.lines.length >= MAX_BAG_ITEMS || s.lines.some((l) => l.productId === line.productId)
+              ? s.lines
+              : [...s.lines, line],
         })),
-      clear: () => set({ lines: [] }),
-      subtotal: () => get().lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
-      itemCount: () => get().lines.reduce((sum, l) => sum + l.quantity, 0),
+      removeLines: (ids) =>
+        set((s) => ({ lines: s.lines.filter((l) => !ids.includes(l.productId)) })),
+      sync: (products) =>
+        set((s) => ({
+          lines: s.lines.map((l) => {
+            const live = products.find((p) => p.id === l.productId);
+            return live ? toCartLine(live) : l;
+          }),
+        })),
     }),
-    { name: "trendora-cart" }
+    { name: "vertex-bag", partialize: (s) => ({ lines: s.lines }) }
   )
 );
+
+export const bagTotal = (lines: CartLine[]) => lines.reduce((sum, l) => sum + l.pricePence, 0);

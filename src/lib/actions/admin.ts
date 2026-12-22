@@ -1,0 +1,465 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { CATEGORY_PRESETS, mergeCategories } from "@/lib/categories";
+import { getAdminBucket, getAdminDb } from "@/lib/firebase/admin";
+import { AuthError, requireAdmin } from "@/lib/firebase/require-admin";
+import { isEmailConfigured, notifyCancelled, notifyDispatched } from "@/lib/email";
+import { slugify } from "@/lib/format";
+import { refundOrder, releaseLapsedOrders, settleOrder } from "@/lib/orders/service";
+import {
+  OrderError,
+  advanceOrder,
+  getOrder,
+  markCashCollected,
+  updateTracking,
+  type StoredOrder,
+} from "@/lib/orders/store";
+import { isOrderLinkConfigured } from "@/lib/orders/tokens";
+import { isPayPalConfigured } from "@/lib/payments/paypal";
+import { isStripeConfigured } from "@/lib/payments/stripe";
+import { toProduct } from "@/lib/products";
+import { DEFAULT_SETTINGS } from "@/lib/settings";
+import { effectiveStock } from "@/lib/stock";
+import {
+  categorySchema,
+  couponSchema,
+  firstIssue,
+  fulfilmentSchema,
+  productSchema,
+  publishProblems,
+  settingsSchema,
+} from "@/lib/validation";
+import type { Category, Coupon, OrderStatus, Product, ProductImage, StockStatus, StoreSettings } from "@/types";
+
+/*
+ * Every export verifies the caller's ID token and their admin role on the
+ * server before doing anything. The /admin pages hide themselves from
+ * non-admins too, but that is only for tidiness.
+ */
+
+export type Result<T = null> = { ok: true; data: T } | { ok: false; error: string };
+
+class InputError extends Error {}
+
+async function asAdmin<T>(token: string, run: (uid: string) => Promise<T>): Promise<Result<T>> {
+  try {
+    const { uid } = await requireAdmin(token);
+    return { ok: true, data: await run(uid) };
+  } catch (err) {
+    if (err instanceof AuthError || err instanceof OrderError || err instanceof InputError)
+      return { ok: false, error: err.message };
+    console.error("[admin] action failed:", err);
+    return { ok: false, error: "That didn't work. Check your connection and try again." };
+  }
+}
+
+const db = () => getAdminDb();
+const ID = /^[A-Za-z0-9_-]{1,64}$/;
+function checkId(id: string) {
+  if (typeof id !== "string" || !ID.test(id)) throw new InputError("That id isn't valid.");
+  return id;
+}
+
+export const checkAdmin = async (token: string) => asAdmin(token, async () => null);
+
+// --- Products --------------------------------------------------------------
+
+export async function listProducts(token: string): Promise<Result<Product[]>> {
+  return asAdmin(token, async () => {
+    const snap = await db().collection("products").orderBy("createdAt", "desc").limit(1000).get();
+    return snap.docs.map((d) => toProduct(d.id, d.data()));
+  });
+}
+
+export async function getProduct(
+  token: string,
+  id: string
+): Promise<Result<{ product: Product; orderId: string | null } | null>> {
+  return asAdmin(token, async () => {
+    const [snap, hold] = await db().getAll(
+      db().collection("products").doc(checkId(id)),
+      db().collection("holds").doc(id)
+    );
+    if (!snap.exists) return null;
+    return { product: toProduct(snap.id, snap.data()!), orderId: hold.data()?.orderId ?? null };
+  });
+}
+
+/** Only files this product owns, in our own bucket, can be shown on the site. */
+function checkImages(images: ProductImage[], folder: string) {
+  const bucket = process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET;
+  for (const i of images) {
+    const ok =
+      i.path.startsWith(folder) &&
+      !i.path.includes("..") &&
+      new URL(i.url).pathname === `/v0/b/${bucket}/o/${encodeURIComponent(i.path)}`;
+    if (!ok) throw new InputError("One of the photos didn't upload properly. Remove it and add it again.");
+  }
+}
+
+async function deleteFiles(paths: string[]) {
+  const results = await Promise.allSettled(
+    paths.map((p) => getAdminBucket().file(p).delete({ ignoreNotFound: true }))
+  );
+  for (const r of results) if (r.status === "rejected") console.error("[admin] file delete failed:", r.reason);
+}
+
+/** Creates the product when `id` is new, giving it the next VTX number. */
+export async function saveProduct(
+  token: string,
+  id: string,
+  input: unknown
+): Promise<Result<{ sku: string; slug: string }>> {
+  return asAdmin(token, async () => {
+    const parsed = productSchema.safeParse(input);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    const data = parsed.data;
+    checkImages(data.images, `products/${checkId(id)}/`);
+    if (data.publication === "published") {
+      const problems = publishProblems(data);
+      if (problems.length) throw new InputError(`Not ready to publish. ${problems.join(" ")}`);
+    }
+
+    const ref = db().collection("products").doc(id);
+    const counter = db().collection("counters").doc("products");
+    const { sku, slug, removed } = await db().runTransaction(async (tx) => {
+      const [snap, count] = await tx.getAll(ref, counter);
+      const now = new Date().toISOString();
+      const existing = snap.exists ? toProduct(id, snap.data()!) : null;
+      const publishedAt = existing?.publishedAt ?? (data.publication === "published" ? now : null);
+
+      if (existing) {
+        // Stock fields are left alone: only orders and setStock may move them.
+        tx.update(ref, { ...data, publishedAt, updatedAt: now });
+        const kept = new Set(data.images.map((i) => i.path));
+        return {
+          sku: existing.sku,
+          slug: existing.slug,
+          removed: existing.images.map((i) => i.path).filter((p) => !kept.has(p)),
+        };
+      }
+      const next = (Number(count.data()?.last) || 0) + 1;
+      const sku = `VTX-${String(next).padStart(5, "0")}`;
+      const slug = `${slugify(data.title)}-${sku.toLowerCase()}`.replace(/^-/, "");
+      tx.set(counter, { last: next });
+      tx.create(ref, {
+        ...data,
+        sku,
+        slug,
+        stockStatus: "available",
+        reservedUntil: null,
+        publishedAt,
+        createdAt: now,
+        updatedAt: now,
+      });
+      return { sku, slug, removed: [] as string[] };
+    });
+    await deleteFiles(removed);
+    revalidatePath("/");
+    return { sku, slug };
+  });
+}
+
+/** For a piece sold somewhere else, or one put back on sale by hand. */
+export async function setStock(token: string, id: string, to: "available" | "sold"): Promise<Result> {
+  return asAdmin(token, async () => {
+    if (to !== "available" && to !== "sold") throw new InputError("That stock status isn't valid.");
+    await db().runTransaction(async (tx) => {
+      const [snap, hold] = await tx.getAll(
+        db().collection("products").doc(checkId(id)),
+        db().collection("holds").doc(id)
+      );
+      if (!snap.exists) throw new InputError("That product no longer exists.");
+      if (hold.exists) throw new InputError("This piece belongs to an order. Change the order instead.");
+      tx.update(snap.ref, { stockStatus: to, reservedUntil: null, updatedAt: new Date().toISOString() });
+    });
+    revalidatePath("/");
+    return null;
+  });
+}
+
+export async function deleteProduct(token: string, id: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    const images = await db().runTransaction(async (tx) => {
+      const [snap, hold] = await tx.getAll(
+        db().collection("products").doc(checkId(id)),
+        db().collection("holds").doc(id)
+      );
+      if (!snap.exists) return [];
+      if (hold.exists)
+        throw new InputError("This piece belongs to an order, so it can't be deleted. Archive it instead.");
+      tx.delete(snap.ref);
+      return toProduct(id, snap.data()!).images;
+    });
+    await deleteFiles(images.map((i) => i.path));
+    revalidatePath("/");
+    return null;
+  });
+}
+
+// --- Categories ------------------------------------------------------------
+
+export async function listCategories(token: string): Promise<Result<Category[]>> {
+  return asAdmin(token, async () => {
+    const snap = await db().collection("categories").get();
+    return mergeCategories(snap.docs.map((d) => ({ ...(d.data() as Omit<Category, "slug">), slug: d.id })));
+  });
+}
+
+export async function saveCategory(token: string, slug: string | null, input: unknown): Promise<Result> {
+  return asAdmin(token, async () => {
+    const parsed = categorySchema.safeParse(input);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    const id = slug ?? slugify(parsed.data.title);
+    if (!/^[a-z0-9-]{1,70}$/.test(id)) throw new InputError("Use letters or numbers in the name.");
+    const ref = db().collection("categories").doc(id);
+    if (!slug && (CATEGORY_PRESETS.some((c) => c.slug === id) || (await ref.get()).exists))
+      throw new InputError("There's already a category with that name.");
+    await ref.set(parsed.data);
+    revalidatePath("/");
+    return null;
+  });
+}
+
+export async function deleteCategory(token: string, slug: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    if (CATEGORY_PRESETS.some((c) => c.slug === slug))
+      throw new InputError("Built-in categories can't be deleted. Switch it off instead.");
+    const used = await db().collection("products").where("category", "==", slug).limit(1).get();
+    if (!used.empty) throw new InputError("Move this category's products somewhere else first.");
+    await db().collection("categories").doc(checkId(slug)).delete();
+    revalidatePath("/");
+    return null;
+  });
+}
+
+// --- Orders ----------------------------------------------------------------
+
+export async function listOrders(token: string): Promise<Result<StoredOrder[]>> {
+  return asAdmin(token, async () => {
+    const snap = await db().collection("orders").orderBy("createdAt", "desc").limit(500).get();
+    return snap.docs.map((d) => d.data() as StoredOrder);
+  });
+}
+
+export async function readOrder(token: string, id: string): Promise<Result<StoredOrder | null>> {
+  return asAdmin(token, () => getOrder(checkId(id)));
+}
+
+export async function moveOrder(
+  token: string,
+  id: string,
+  to: OrderStatus,
+  shipping?: unknown
+): Promise<Result> {
+  return asAdmin(token, async () => {
+    checkId(id);
+    if (to === "dispatched") {
+      const parsed = fulfilmentSchema.safeParse(shipping);
+      if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+      await notifyDispatched(await advanceOrder(id, to, parsed.data));
+    } else {
+      const order = await advanceOrder(id, to);
+      if (to === "cancelled") await notifyCancelled(order);
+    }
+    revalidatePath("/");
+    return null;
+  });
+}
+
+/** Closes an order nobody has paid for, checking with the provider first. */
+export async function cancelUnpaid(token: string, id: string): Promise<Result<string>> {
+  return asAdmin(token, async () => {
+    const result = await settleOrder(checkId(id), "cancelled", "Cancelled by the shop");
+    revalidatePath("/");
+    return result;
+  });
+}
+
+export async function saveTracking(token: string, id: string, shipping: unknown): Promise<Result> {
+  return asAdmin(token, async () => {
+    const parsed = fulfilmentSchema.safeParse(shipping);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    await updateTracking(checkId(id), parsed.data);
+    return null;
+  });
+}
+
+export async function collectCash(token: string, id: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    await markCashCollected(checkId(id));
+    return null;
+  });
+}
+
+export async function refund(token: string, id: string, amountPence: number): Promise<Result> {
+  return asAdmin(token, async () => {
+    try {
+      await refundOrder(checkId(id), amountPence);
+    } catch (err) {
+      if (err instanceof OrderError) throw err;
+      console.error("[admin] refund failed:", err);
+      throw new InputError("The payment provider refused the refund. Check the payment in their dashboard before trying again.");
+    }
+    return null;
+  });
+}
+
+// --- Dashboard, reports, settings, coupons ---------------------------------
+
+export interface Dashboard {
+  stock: Record<"draft" | StockStatus, number>;
+  toPack: number;
+  onTheWay: number;
+  awaitingPayment: number;
+  refundsDue: number;
+  cashDuePence: number;
+  last30: { orders: number; netPence: number };
+  recent: Pick<StoredOrder, "id" | "orderNumber" | "status" | "totalPence" | "createdAt">[];
+  setup: { label: string; done: boolean; required: boolean; hint: string }[];
+}
+
+export async function getDashboard(token: string): Promise<Result<Dashboard>> {
+  return asAdmin(token, async () => {
+    await releaseLapsedOrders().catch((err) => console.error("[admin] sweep failed:", err));
+    const [products, orders, settingsSnap] = await Promise.all([
+      db().collection("products").select("publication", "stockStatus", "reservedUntil").get(),
+      db().collection("orders").orderBy("createdAt", "desc").limit(1000).get(),
+      db().collection("settings").doc("store").get(),
+    ]);
+    const s: StoreSettings = { ...DEFAULT_SETTINGS, ...settingsSnap.data() };
+
+    const stock = { draft: 0, available: 0, reserved: 0, sold: 0, dispatched: 0, delivered: 0 };
+    for (const d of products.docs) {
+      const p = d.data() as Product;
+      const status = effectiveStock({ stockStatus: p.stockStatus, reservedUntil: p.reservedUntil ?? null });
+      if (status !== "available") stock[status]++;
+      else if (p.publication === "published") stock.available++;
+      else if (p.publication === "draft") stock.draft++;
+    }
+
+    const all = orders.docs.map((d) => d.data() as StoredOrder);
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const paid30 = all.filter((o) => o.createdAt >= since && o.paidPence > 0);
+    const count = (...st: OrderStatus[]) => all.filter((o) => st.includes(o.status)).length;
+
+    return {
+      stock,
+      toPack: count("confirmed", "packing"),
+      onTheWay: count("dispatched"),
+      awaitingPayment: count("pending_payment"),
+      refundsDue: all.filter((o) => o.paymentStatus === "refund_pending").length,
+      cashDuePence: all
+        .filter((o) => o.paymentMethod === "cod" && o.paymentStatus === "unpaid" && ["confirmed", "packing", "dispatched", "delivered"].includes(o.status))
+        .reduce((sum, o) => sum + o.totalPence, 0),
+      last30: {
+        orders: paid30.length,
+        netPence: paid30.reduce((sum, o) => sum + o.paidPence - o.refundedPence, 0),
+      },
+      recent: all
+        .filter((o) => o.status !== "expired")
+        .slice(0, 5)
+        .map(({ id, orderNumber, status, totalPence, createdAt }) => ({ id, orderNumber, status, totalPence, createdAt })),
+      setup: [
+        { label: "Delivery options", required: true, done: s.shippingMethods.some((m) => m.active), hint: "Add at least one in Settings. Checkout is closed until you do." },
+        { label: "A way to pay", required: true, done: isStripeConfigured() || isPayPalConfigured() || s.codEnabled, hint: "Add Stripe or PayPal keys to the hosting environment, or switch on cash on delivery." },
+        { label: "Order link secret", required: true, done: isOrderLinkConfigured(), hint: "Set ORDER_LINK_SECRET in the hosting environment." },
+        { label: "Contact email", required: true, done: Boolean(s.contactEmail), hint: "Customers must be able to reach you. Add it in Settings." },
+        { label: "Business name and address", required: true, done: Boolean(s.legalName && s.legalAddress), hint: "UK online shops must publish these. Add them in Settings." },
+        { label: "Customer emails", required: false, done: isEmailConfigured(), hint: "Set RESEND_API_KEY and EMAIL_FROM to send confirmations." },
+        { label: "Homepage photo", required: false, done: Boolean(s.heroImage), hint: "Add your own photo in Settings." },
+      ],
+    };
+  });
+}
+
+export interface ReportRow {
+  orderNumber: string;
+  date: string;
+  method: string;
+  items: number;
+  subtotalPence: number;
+  discountPence: number;
+  shippingPence: number;
+  paidPence: number;
+  refundedPence: number;
+}
+
+/** Orders that took money, placed in the period. Dates are UK calendar days. */
+export async function getReport(token: string, from: string, to: string): Promise<Result<ReportRow[]>> {
+  return asAdmin(token, async () => {
+    if (![from, to].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) || from > to)
+      throw new InputError("Choose a start date that's before the end date.");
+    const ukDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
+    // Fetch a day either side, then cut on the UK date, so clock changes don't matter.
+    const shift = (d: string, days: number) => new Date(Date.parse(d) + days * 86_400_000).toISOString();
+    const snap = await db()
+      .collection("orders")
+      .where("createdAt", ">=", shift(from, -1))
+      .where("createdAt", "<", shift(to, 2))
+      .orderBy("createdAt", "desc")
+      .get();
+    return snap.docs
+      .map((d) => d.data() as StoredOrder)
+      .filter((o) => o.paidPence > 0 && ukDay(o.createdAt) >= from && ukDay(o.createdAt) <= to)
+      .map((o) => ({
+        orderNumber: o.orderNumber,
+        date: ukDay(o.createdAt),
+        method: o.paymentMethod,
+        items: o.items.length,
+        subtotalPence: o.subtotalPence,
+        discountPence: o.discountPence,
+        shippingPence: o.shippingPence,
+        paidPence: o.paidPence,
+        refundedPence: o.refundedPence,
+      }));
+  });
+}
+
+export async function readSettings(token: string): Promise<Result<StoreSettings>> {
+  return asAdmin(token, async () => ({
+    ...DEFAULT_SETTINGS,
+    ...(await db().collection("settings").doc("store").get()).data(),
+  }));
+}
+
+export async function saveSettings(token: string, input: unknown): Promise<Result> {
+  return asAdmin(token, async () => {
+    const parsed = settingsSchema.safeParse(input);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    if (parsed.data.heroImage) checkImages([parsed.data.heroImage], "site/");
+    const ref = db().collection("settings").doc("store");
+    const old = (await ref.get()).data()?.heroImage as ProductImage | null | undefined;
+    await ref.set(parsed.data);
+    if (old && old.path !== parsed.data.heroImage?.path) await deleteFiles([old.path]);
+    revalidatePath("/", "layout");
+    return null;
+  });
+}
+
+export async function listCoupons(token: string): Promise<Result<Coupon[]>> {
+  return asAdmin(token, async () =>
+    (await db().collection("coupons").get()).docs.map((d) => d.data() as Coupon)
+  );
+}
+
+export async function saveCoupon(token: string, input: unknown): Promise<Result> {
+  return asAdmin(token, async () => {
+    const parsed = couponSchema.safeParse(input);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    const ref = db().collection("coupons").doc(parsed.data.code);
+    await db().runTransaction(async (tx) => {
+      const timesUsed = (await tx.get(ref)).data()?.timesUsed ?? 0;
+      tx.set(ref, { ...parsed.data, timesUsed });
+    });
+    return null;
+  });
+}
+
+export async function deleteCoupon(token: string, code: string): Promise<Result> {
+  return asAdmin(token, async () => {
+    await db().collection("coupons").doc(checkId(code)).delete();
+    return null;
+  });
+}

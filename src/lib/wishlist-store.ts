@@ -21,6 +21,6 @@ export const useWishlistStore = create<WishlistState>()(
         })),
       has: (productId) => get().productIds.includes(productId),
     }),
-    { name: "trendora-wishlist" }
+    { name: "vertex-wishlist" }
   )
 );

@@ -1,26 +1,27 @@
 import clsx from "clsx";
 
-type Tone = "accent" | "neutral" | "error" | "outline";
+const tones = {
+  ink: "bg-ink text-bone",
+  paper: "bg-bone text-ink",
+  accent: "bg-accent text-on-accent",
+  muted: "bg-surface-container text-on-surface",
+  error: "bg-error-container text-error",
+};
+export type BadgeTone = keyof typeof tones;
 
 export function Badge({
   children,
-  tone = "neutral",
+  tone = "muted",
   className,
 }: {
   children: React.ReactNode;
-  tone?: Tone;
+  tone?: BadgeTone;
   className?: string;
 }) {
-  const tones: Record<Tone, string> = {
-    accent: "bg-accent text-on-accent",
-    neutral: "bg-surface-container-high text-on-surface",
-    error: "bg-error-container text-on-error",
-    outline: "border border-outline-variant text-on-surface-variant",
-  };
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1 rounded-sm px-2 py-1 text-[10px] font-display font-semibold uppercase tracking-wider",
+        "inline-flex items-center rounded-[2px] px-2 py-1 text-xs font-semibold leading-none",
         tones[tone],
         className
       )}

@@ -1,23 +1,55 @@
 import clsx from "clsx";
 
+// Inline SVGs replace the Material Symbols web font: nothing to download from a
+// third party, and no flash of icon names while a font loads.
+const PATHS = {
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4.5 4.5",
+  person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20.5c.8-3.8 3.7-6 7.5-6s6.700 2.200 7.500 6",
+  favorite: "M12 20.200S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.700a4.700 4.700 0 0 1 8.500 2.600c0 6-8.500 10.900-8.500 10.900Z",
+  shopping_bag: "M5 8h14l1 12.500H4L5 8Zm3.500 0V7a3.500 3.500 0 0 1 7 0v1",
+  close: "m5.500 5.500 13 13m0-13-13 13",
+  menu: "M3.500 7h17M3.500 12h17M3.500 17h17",
+  image: "M4 5h16v14H4V5Zm0 11 4.500-4.500 4 4L15 13l5 4.500M15.500 9h.01",
+  error: "M12 3.500a8.500 8.500 0 1 0 0 17 8.500 8.500 0 0 0 0-17Zm0 4.500v5m0 3h.01",
+  check: "m5 12.500 4.500 4.500L19 7.500",
+  chat: "M4 5h16v11h-8l-4.500 4v-4H4V5Z",
+  visibility: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
+  visibility_off: "M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12ZM4 4l16 16",
+  arrow_forward: "M4 12h16m-6-6 6 6-6 6",
+  arrow_back: "M20 12H4m6-6-6 6 6 6",
+  delete: "M5 7h14M9.500 7V4.500h5V7M7 7l.8 13h8.400L17 7M10.500 10.500v6m3-6v6",
+  add: "M12 5v14M5 12h14",
+  tune: "M4 7h9m4 0h3M4 17h3m4 0h9M15 4.800v4.400M9 14.800v4.400",
+  expand: "m6 9 6 6 6-6",
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
 export function Icon({
   name,
   className,
   size = 24,
-  style,
+  filled,
 }: {
-  name: string;
+  name: IconName;
   className?: string;
   size?: number;
-  style?: React.CSSProperties;
+  filled?: boolean;
 }) {
   return (
-    <span
-      className={clsx("icon select-none", className)}
-      style={{ fontSize: size, ...style }}
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
+      className={clsx("flex-shrink-0", className)}
     >
-      {name}
-    </span>
+      <path d={PATHS[name]} />
+    </svg>
   );
 }

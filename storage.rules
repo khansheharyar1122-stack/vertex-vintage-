@@ -3,36 +3,31 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    // Mirrors firestore.rules' isAdmin() — Storage rules can't read
-    // Firestore directly in all SDK versions the same way, but
-    // firestore.get() is supported in modern Storage rules and keeps a
-    // single source of truth for who's an admin (the user's own
-    // users/{uid}.role field) instead of duplicating role logic.
+    // Reads the same users/{uid}.role field the server checks, so there is one
+    // source of truth for who is an admin.
     function isAdmin() {
-      return isSignedIn() &&
-        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "admin";
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
     }
 
-    function isValidImage() {
-      return request.resource.contentType.matches('image/(jpeg|png|webp|avif)') &&
-        request.resource.size < 5 * 1024 * 1024; // 5MB cap per image
+    function isImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|avif)')
+        && request.resource.size < 5 * 1024 * 1024;
     }
 
-    // Product images: publicly readable (they're shown on the storefront),
-    // only admins can upload/replace/delete. This is the ONLY path ordinary
-    // customers can reach — everything else is denied by the catch-all below.
+    // Product photos: public to view, admins only to add. Deletion happens on
+    // the server when a product or photo is removed.
     match /products/{productId}/{fileName} {
-      allow read: if true;
-      allow write: if isAdmin() && isValidImage();
-      allow delete: if isAdmin();
+      allow get: if true;
+      allow create: if isAdmin() && isImage();
     }
 
-    // Everything else is denied by default — no ordinary customer write
-    // access to any other Storage path.
+    // Homepage photo.
+    match /site/{fileName} {
+      allow get: if true;
+      allow create: if isAdmin() && isImage();
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
