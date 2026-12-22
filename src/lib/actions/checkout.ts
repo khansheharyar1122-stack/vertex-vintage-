@@ -49,12 +49,12 @@ export async function placeOrder(
       : null;
 
     // Came back from the payment page to try again? Free their own hold first.
-    const pending = readPending();
+    const pending = await readPending();
     if (pending) {
       const result = await settleOrder(pending, "cancelled", "Customer started checkout again");
-      forgetPending();
+      await forgetPending();
       if (result === "paid") {
-        grantOrderAccess(pending);
+        await grantOrderAccess(pending);
         return { ok: true, redirectUrl: `/order-confirmation/${pending}` };
       }
     }
@@ -65,10 +65,10 @@ export async function placeOrder(
       customerId,
     });
     if (redirectUrl) {
-      rememberPending(order.id);
+      await rememberPending(order.id);
       return { ok: true, redirectUrl };
     }
-    grantOrderAccess(order.id);
+    await grantOrderAccess(order.id);
     return { ok: true, redirectUrl: `/order-confirmation/${order.id}` };
   } catch (err) {
     if (err instanceof OrderError)

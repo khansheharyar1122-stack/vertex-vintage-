@@ -17,9 +17,10 @@ export const dynamic = "force-dynamic";
 
 const STEPS: OrderStatus[] = ["confirmed", "packing", "dispatched", "delivered"];
 
-export default async function OrderPage({ params }: { params: { id: string } }) {
-  const allowed = isFirebaseAdminConfigured && hasOrderAccess(params.id);
-  let order = allowed ? await getOrder(params.id) : null;
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const allowed = isFirebaseAdminConfigured && (await hasOrderAccess(id));
+  let order = allowed ? await getOrder(id) : null;
   if (order?.status === "pending_payment") {
     await syncStripe(order.id).catch((err) => console.error("[orders] sync failed:", err));
     order = await getOrder(order.id);

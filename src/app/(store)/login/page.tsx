@@ -4,6 +4,6 @@ import { LoginForm } from "./LoginForm";
 
 export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
-export default function LoginPage({ searchParams }: { searchParams: { next?: string } }) {
-  return <LoginForm next={safeNext(searchParams.next)} />;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  return <LoginForm next={safeNext((await searchParams).next)} />;
 }

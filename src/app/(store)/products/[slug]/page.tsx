@@ -21,8 +21,8 @@ export const dynamic = "force-dynamic";
 
 const load = cache(getProductBySlug);
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const p = await load(params.slug);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const p = await load((await params).slug);
   if (!p) return {};
   const title = p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.brand} ${p.title}` : p.title;
   const facts = `Size ${p.sizeLabel}, ${p.condition.toLowerCase()} condition, ${formatGBP(p.pricePence)}.`;
@@ -37,8 +37,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
 const inches = (cm: number) => (cm / 2.54).toFixed(1).replace(/\.0$/, "");
 
-export default async function ProductPage({ params }: { params: { slug: string } }) {
-  const p = await load(params.slug);
+export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
+  const p = await load((await params).slug);
   if (!p) notFound();
   const [others, categories, settings] = await Promise.all([
     getShopProducts(p.category),

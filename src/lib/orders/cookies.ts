@@ -11,25 +11,29 @@ const base = {
 };
 
 /** Lets this browser open the order without its token sitting in the URL. */
-export function grantOrderAccess(orderId: string) {
-  cookies().set(`vv_order_${orderId}`, orderToken(orderId), {
+export async function grantOrderAccess(orderId: string) {
+  (await cookies()).set(`vv_order_${orderId}`, orderToken(orderId), {
     ...base,
     path: `/order-confirmation/${orderId}`,
     maxAge: 60 * 60 * 24 * 60,
   });
 }
 
-export const hasOrderAccess = (orderId: string) =>
-  verifyOrderToken(orderId, cookies().get(`vv_order_${orderId}`)?.value);
-
-/** Remembers an unpaid order, so trying again releases this shopper's own hold. */
-export function rememberPending(orderId: string) {
-  cookies().set(PENDING, `${orderId}.${orderToken(orderId)}`, { ...base, path: "/", maxAge: 7200 });
+/** Async: always await it. An un-awaited promise is truthy and would let anyone in. */
+export async function hasOrderAccess(orderId: string): Promise<boolean> {
+  return verifyOrderToken(orderId, (await cookies()).get(`vv_order_${orderId}`)?.value);
 }
 
-export function readPending(): string | null {
-  const [id, token] = (cookies().get(PENDING)?.value ?? "").split(".");
+/** Remembers an unpaid order, so trying again releases this shopper's own hold. */
+export async function rememberPending(orderId: string) {
+  (await cookies()).set(PENDING, `${orderId}.${orderToken(orderId)}`, { ...base, path: "/", maxAge: 7200 });
+}
+
+export async function readPending(): Promise<string | null> {
+  const [id, token] = ((await cookies()).get(PENDING)?.value ?? "").split(".");
   return id && verifyOrderToken(id, token) ? id : null;
 }
 
-export const forgetPending = () => cookies().delete(PENDING);
+export async function forgetPending() {
+  (await cookies()).delete(PENDING);
+}

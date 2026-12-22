@@ -7,8 +7,8 @@ import { getShopProducts } from "@/lib/products";
 const find = async (slug: string) =>
   (await getCategories()).find((c) => c.slug === slug && c.active) ?? null;
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const category = await find(params.slug);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const category = await find((await params).slug);
   if (!category) return {};
   return {
     title: category.title,
@@ -21,17 +21,17 @@ export default async function CategoryPage({
   params,
   searchParams,
 }: {
-  params: { slug: string };
-  searchParams: ListingParams;
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<ListingParams>;
 }) {
-  const category = await find(params.slug);
+  const category = await find((await params).slug);
   if (!category) notFound();
   return (
     <ProductListing
       title={category.title}
       description={category.description}
       products={await getShopProducts(category.slug)}
-      params={searchParams}
+      params={await searchParams}
       basePath={`/category/${category.slug}`}
     />
   );

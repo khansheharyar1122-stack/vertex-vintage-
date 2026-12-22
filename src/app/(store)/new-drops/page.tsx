@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/new-drops" },
 };
 
-export default async function NewDropsPage({ searchParams }: { searchParams: ListingParams }) {
+export default async function NewDropsPage({ searchParams }: { searchParams: Promise<ListingParams> }) {
   const [products, categories] = await Promise.all([getNewDrops(), getCategories()]);
   return (
     <ProductListing
@@ -18,7 +18,7 @@ export default async function NewDropsPage({ searchParams }: { searchParams: Lis
       description={`Added in the last ${NEW_DROP_DAYS} days.`}
       products={products}
       categories={categories}
-      params={searchParams}
+      params={await searchParams}
       basePath="/new-drops"
     />
   );

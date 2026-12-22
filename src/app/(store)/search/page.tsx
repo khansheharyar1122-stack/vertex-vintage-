@@ -6,8 +6,8 @@ import { getShopProducts, matchesSearch } from "@/lib/products";
 
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
-export default async function SearchPage({ searchParams }: { searchParams: { q?: string | string[] } }) {
-  const q = String(searchParams.q ?? "").trim().slice(0, 100);
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+  const q = String((await searchParams).q ?? "").trim().slice(0, 100);
   const all = await getShopProducts();
   const results = q ? all.filter((p) => matchesSearch(p, q)) : [];
 
@@ -24,6 +24,7 @@ export default async function SearchPage({ searchParams }: { searchParams: { q?:
             <p className="mb-6 text-on-surface-variant">
               {results.length} {results.length === 1 ? "piece" : "pieces"} for “{q}”
             </p>
+            <h2 className="sr-only">Pieces</h2>
             <ProductGrid products={results} />
           </>
         ) : q ? (

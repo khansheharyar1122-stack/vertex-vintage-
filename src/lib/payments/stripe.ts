@@ -16,7 +16,7 @@ export const isStripeTestMode = () => !isLiveKey();
 
 let client: Stripe | null = null;
 function stripe(): Stripe {
-  if (!client) client = new Stripe(key(), { maxNetworkRetries: 2, timeout: 15_000 });
+  if (!client) client = new Stripe(key(), { maxNetworkRetries: 1, timeout: 10_000 });
   return client;
 }
 

@@ -79,7 +79,7 @@ export default function ReportsPage() {
             <dl className="mt-5 grid gap-x-10 sm:grid-cols-2">
               {[
                 ["Paid orders", rows.length],
-                ["Pieces sold", sum(rows, "items")],
+                ["Pieces paid for", sum(rows, "items")],
                 ["Pieces, full price", formatGBP(sum(rows, "subtotalPence"))],
                 ["Discounts", `−${formatGBP(sum(rows, "discountPence"))}`],
                 ["Delivery charged", formatGBP(sum(rows, "shippingPence"))],
@@ -93,7 +93,7 @@ export default function ReportsPage() {
               ))}
             </dl>
           </Panel>
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Orders table" tabIndex={0}>
             <table className="w-full min-w-[520px] text-left">
               <caption className="sr-only">Paid orders in this period</caption>
               <thead className="border-b border-on-surface text-sm">

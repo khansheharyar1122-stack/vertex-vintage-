@@ -40,27 +40,27 @@ export default function AdminHome() {
         )}
 
         <Panel title="Needs you">
-          <dl>
+          <ul>
             <Row href="/admin/orders?view=pack" label="Orders to pack and send" value={d.toPack} />
             <Row href="/admin/orders?view=way" label="On the way" value={d.onTheWay} />
             <Row href="/admin/orders?view=refund" label="Refunds due" value={d.refundsDue} />
             <Row href="/admin/orders?view=unpaid" label="Waiting for payment" value={d.awaitingPayment} />
             <Row href="/admin/orders?view=cash" label="Cash still to collect" value={formatGBP(d.cashDuePence)} />
-          </dl>
+          </ul>
         </Panel>
 
         <Panel title="Last 30 days">
-          <dl>
+          <ul>
             <Row href="/admin/reports" label="Money in, after refunds" value={formatGBP(d.last30.netPence)} />
             <Row href="/admin/reports" label="Paid orders" value={d.last30.orders} />
-          </dl>
+          </ul>
           <h2 className="mb-2 mt-6 font-display text-lg font-bold">Stock</h2>
-          <dl>
+          <ul>
             <Row href="/admin/products?view=draft" label="Drafts" value={d.stock.draft} />
             {STOCK_STATUSES.map((s) => (
               <Row key={s} href={`/admin/products?view=${s}`} label={STOCK_LABELS[s]} value={d.stock[s]} />
             ))}
-          </dl>
+          </ul>
         </Panel>
 
         <Panel title="Latest orders" className="lg:col-span-2">
@@ -92,9 +92,11 @@ export default function AdminHome() {
 
 function Row({ href, label, value }: { href: string; label: string; value: React.ReactNode }) {
   return (
-    <Link href={href} className="flex min-h-11 items-center justify-between gap-4 border-b border-outline-variant last:border-0 hover:underline">
-      <dt>{label}</dt>
-      <dd className="font-display text-lg font-bold tabular-nums">{value}</dd>
-    </Link>
+    <li className="border-b border-outline-variant last:border-0">
+      <Link href={href} className="flex min-h-11 items-center justify-between gap-4 hover:underline">
+        <span>{label}</span>
+        <span className="font-display text-lg font-bold tabular-nums">{value}</span>
+      </Link>
+    </li>
   );
 }

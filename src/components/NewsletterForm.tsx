@@ -35,7 +35,7 @@ export function NewsletterForm() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="min-w-0 flex-1 rounded-[2px] border border-bone-muted bg-transparent px-3.5 py-2.5 text-base text-bone"
+          className="w-full min-w-0 flex-1 rounded-[2px] border border-bone-muted bg-transparent px-3.5 py-2.5 text-base text-bone"
         />
         <Button type="submit" variant="inverse" disabled={busy}>
           {busy ? "Signing up…" : "Sign up"}

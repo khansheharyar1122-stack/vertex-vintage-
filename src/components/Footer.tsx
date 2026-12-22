@@ -43,7 +43,7 @@ export function Footer({ settings }: { settings: StoreSettings }) {
   return (
     <footer className="bg-ink text-bone">
       <div className="wrap py-14">
-        <div className="grid gap-12 lg:grid-cols-[1fr_1.4fr]">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.4fr]">
           <div className="flex flex-col gap-10">
             <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-48" />
             <NewsletterForm />

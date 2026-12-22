@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
 import { Loading, OrderBadge, PageHead, Panel } from "@/components/admin/ui";
@@ -13,7 +14,8 @@ import { formatDate, formatGBP, parsePounds, penceToInput } from "@/lib/format";
 import { METHOD_LABELS, ORDER_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
 import type { OrderStatus } from "@/types";
 
-export default function OrderEditor({ params }: { params: { id: string } }) {
+export default function OrderEditor() {
+  const params = useParams<{ id: string }>();
   const call = useAdmin();
   const loader = useCallback((token: string) => readOrder(token, params.id), [params.id]);
   const { data: o, error, reload } = useAdminData(loader);

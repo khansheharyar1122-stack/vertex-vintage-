@@ -6,7 +6,7 @@ import { CheckoutClient } from "./CheckoutClient";
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
-export default async function CheckoutPage({ searchParams }: { searchParams: { payment?: string } }) {
+export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
   const settings = await getSettings();
   return (
     <div className="wrap pb-20 pt-10">
@@ -15,7 +15,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: { p
         methods={settings.shippingMethods.filter((m) => m.active)}
         freeShippingOverPence={settings.freeShippingOverPence}
         payments={paymentOptions(settings)}
-        returned={searchParams.payment}
+        returned={(await searchParams).payment}
       />
     </div>
   );

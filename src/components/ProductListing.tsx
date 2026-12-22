@@ -57,7 +57,10 @@ export function ProductListing({
             count={shown.length}
           >
             {shown.length ? (
-              <ProductGrid products={shown} />
+              <>
+                <h2 className="sr-only">Pieces</h2>
+                <ProductGrid products={shown} />
+              </>
             ) : (
               <EmptyState title="No pieces match" action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}>
                 Try removing a filter or two.

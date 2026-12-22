@@ -8,7 +8,7 @@ import { hmac } from "@/lib/orders/tokens";
  * serverless instances. The IP address is stored only as a keyed hash.
  */
 export async function allowRequest(action: string, max: number, windowMinutes: number): Promise<boolean> {
-  const h = headers();
+  const h = await headers();
   const ip = h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
   const db = getAdminDb();
   const ref = db.collection("rateLimits").doc(hmac("rate", `${action}:${ip}`));

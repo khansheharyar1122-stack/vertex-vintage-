@@ -9,9 +9,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/products" },
 };
 
-export default async function AllProductsPage({ searchParams }: { searchParams: ListingParams }) {
+export default async function AllProductsPage({ searchParams }: { searchParams: Promise<ListingParams> }) {
   const [products, categories] = await Promise.all([getShopProducts(), getCategories()]);
   return (
-    <ProductListing title="Shop all" products={products} categories={categories} params={searchParams} basePath="/products" />
+    <ProductListing title="Shop all" products={products} categories={categories} params={await searchParams} basePath="/products" />
   );
 }

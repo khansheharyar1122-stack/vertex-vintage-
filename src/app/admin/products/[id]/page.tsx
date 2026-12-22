@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/AdminShell";
@@ -50,7 +50,8 @@ const toForm = (p: Product): typeof BLANK => ({
   measurements: Object.fromEntries(Object.entries(p.measurements).map(([k, v]) => [k, String(v)])),
 });
 
-export default function ProductEditor({ params }: { params: { id: string } }) {
+export default function ProductEditor() {
+  const params = useParams<{ id: string }>();
   const isNew = params.id === "new";
   const router = useRouter();
   const call = useAdmin();
