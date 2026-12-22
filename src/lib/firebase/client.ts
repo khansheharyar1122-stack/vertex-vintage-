@@ -5,7 +5,7 @@
 // The Firebase JS SDK v9+ modular API supports both environments.
 import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth, type Auth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore";
+import { connectFirestoreEmulator, getFirestore, type Firestore } from "firebase/firestore/lite";
 import { connectStorageEmulator, getStorage, type FirebaseStorage } from "firebase/storage";
 import { EMULATOR_HOST, emulatorsEnabled } from "./config";
 

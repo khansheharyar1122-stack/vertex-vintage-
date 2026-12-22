@@ -4,6 +4,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { ProductGrid } from "@/components/ProductCard";
 import { getShopProducts, matchesSearch } from "@/lib/products";
 
+// Stock is one of one, so what is for sale is read fresh every time.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = { title: "Search", robots: { index: false } };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {

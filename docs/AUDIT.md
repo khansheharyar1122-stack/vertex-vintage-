@@ -29,11 +29,13 @@ The GitHub repository was empty, so the supplied ZIP was the only source. It is 
 | `products` | read published | Pieces, SKU `VTX-00001` upwards |
 | `categories`, `settings/store` | read | Categories, delivery, contact and legal details |
 | `users/{uid}` | own profile, never the role | Accounts |
-| `orders`, `holds`, `coupons`, `subscribers`, `rateLimits`, `counters` | nothing | Written and read by the server |
+| `orders`, `holds`, `coupons`, `subscribers`, `rateLimits`, `counters`, `adminLog` | nothing | Written and read by the server |
 
 ## Not done
 
 - No courier integration. Tracking is typed in by hand.
-- Refunds made in the PayPal dashboard don't update the order. Refund from the admin instead. Stripe dashboard refunds do update it.
-- Newsletter addresses are collected but there's no tool here for sending newsletters.
-- `firebase` 10, `firebase-admin` 12 and `zod` 3 have advisories fixed only in newer major versions. See the deployment notes.
+- Newsletter addresses are collected, and people can remove themselves at `/unsubscribe`, but there's no tool here for sending newsletters.
+- Admin accounts have no two-step sign-in.
+- Uptime monitoring, error alerts and database backups have to be switched on. See `docs/DEPLOYMENT.md`.
+- Stripe, PayPal and email have only been tested against local stand-ins. Test them with sandbox accounts before launch.
+- There are no browser tests in the repository.

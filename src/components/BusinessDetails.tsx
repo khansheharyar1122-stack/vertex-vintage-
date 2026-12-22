@@ -12,11 +12,11 @@ export function BusinessDetails({ s }: { s: StoreSettings }) {
   ].filter(([, v]) => v);
   if (!rows.length) return <p>Our business details will be published here before the shop opens.</p>;
   return (
-    <dl className="mb-4 grid max-w-xl grid-cols-[auto_1fr] gap-x-8 gap-y-2">
+    <dl className="mb-4 grid max-w-xl grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-[clamp(0.75rem,5vw,2rem)] gap-y-2">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
           <dt className="text-on-surface-variant">{k}</dt>
-          <dd className="whitespace-pre-line break-words">{v}</dd>
+          <dd className="whitespace-pre-line [overflow-wrap:anywhere]">{v}</dd>
         </div>
       ))}
     </dl>

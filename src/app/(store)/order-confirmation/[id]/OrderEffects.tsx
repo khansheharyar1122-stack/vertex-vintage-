@@ -10,12 +10,14 @@ import type { CartLine } from "@/types";
  * the bag and records the sale once. */
 export function OrderEffects({
   pending,
+  inReview,
   placed,
   orderNumber,
   totalPence,
   items,
 }: {
   pending: boolean;
+  inReview: boolean;
   placed: boolean;
   orderNumber: string;
   totalPence: number;
@@ -35,13 +37,13 @@ export function OrderEffects({
   }, [pending, router]);
 
   useEffect(() => {
+    if (placed || inReview) removeLines(items.map((i) => i.productId));
     if (!placed) return;
-    removeLines(items.map((i) => i.productId));
     const key = `vertex-tracked-${orderNumber}`;
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, "1");
     track("purchase", items, { totalPence, orderNumber });
-  }, [placed, items, orderNumber, totalPence, removeLines]);
+  }, [placed, inReview, items, orderNumber, totalPence, removeLines]);
 
   return null;
 }

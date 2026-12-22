@@ -4,6 +4,9 @@ import { getCategories } from "@/lib/categories";
 import { getNewDrops } from "@/lib/products";
 import { NEW_DROP_DAYS } from "@/lib/site";
 
+// Stock is one of one, so what is for sale is read fresh every time.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "New drops",
   description: "The latest one-off vintage pieces to land at Vertex Vintage.",

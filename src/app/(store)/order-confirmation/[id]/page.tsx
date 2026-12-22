@@ -73,6 +73,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
     <div className="wrap pb-20 pt-10 lg:pt-14">
       <OrderEffects
         pending={pending && !inReview}
+        inReview={inReview}
         placed={live}
         orderNumber={order.orderNumber}
         totalPence={order.totalPence}

@@ -1,4 +1,4 @@
-import { doc, getDocFromServer } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { StoreSettings } from "@/types";
 
@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
 export async function getSettings(): Promise<StoreSettings> {
   if (!isFirebaseConfigured) return DEFAULT_SETTINGS;
   try {
-    const snap = await getDocFromServer(doc(getFirebaseDb(), "settings", "store"));
+    const snap = await getDoc(doc(getFirebaseDb(), "settings", "store"));
     return { ...DEFAULT_SETTINGS, ...(snap.data() as Partial<StoreSettings> | undefined) };
   } catch (err) {
     return readFailed("settings", err, DEFAULT_SETTINGS);

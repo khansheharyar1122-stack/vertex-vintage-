@@ -2,20 +2,20 @@ import {
   collection,
   doc,
   getDoc,
-  getDocsFromServer,
+  getDocs,
   limit as limitTo,
   query,
   where,
   type QueryConstraint,
-} from "firebase/firestore";
+} from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import { isAvailable, isNewDrop } from "./stock";
 import type { Audience, Condition, Product } from "@/types";
 
 // Firestore-backed catalogue, read through the client SDK so the security
-// rules always apply: a draft can't leak into the storefront. Reads go
-// to the server, never a local cache, which would look like an empty shop when
-// Firestore can't be reached. They never return made-up products.
+// rules always apply: a draft can't leak into the storefront. The lite
+// SDK is a fraction of the size and has no local cache, so a failed read is an
+// error and never looks like an empty shop.
 
 export function toProduct(id: string, data: Record<string, unknown>): Product {
   const d = data as Partial<Product>;
@@ -48,7 +48,7 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
 async function readPublished(...extra: QueryConstraint[]): Promise<Product[]> {
   if (!isFirebaseConfigured) return [];
   try {
-    const snap = await getDocsFromServer(
+    const snap = await getDocs(
       query(
         collection(getFirebaseDb(), "products"),
         where("publication", "==", "published"),

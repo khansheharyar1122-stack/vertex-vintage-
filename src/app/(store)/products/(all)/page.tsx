@@ -3,6 +3,9 @@ import { ProductListing, type ListingParams } from "@/components/ProductListing"
 import { getCategories } from "@/lib/categories";
 import { getShopProducts } from "@/lib/products";
 
+// Stock is one of one, so what is for sale is read fresh every time.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Shop all vintage",
   description: "Every piece for sale at Vertex Vintage: tees, sweatshirts, jackets, denim and more. One of each.",

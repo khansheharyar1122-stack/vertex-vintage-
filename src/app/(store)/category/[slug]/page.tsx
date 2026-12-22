@@ -7,6 +7,9 @@ import { getShopProducts } from "@/lib/products";
 const find = async (slug: string) =>
   (await getCategories()).find((c) => c.slug === slug && c.active) ?? null;
 
+// Stock is one of one, so what is for sale is read fresh every time.
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const category = await find((await params).slug);
   if (!category) return {};

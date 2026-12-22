@@ -9,7 +9,7 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore/lite";
 import { getFirebaseAuth, getFirebaseDb, isFirebaseConfigured } from "./client";
 
 export { isFirebaseConfigured };

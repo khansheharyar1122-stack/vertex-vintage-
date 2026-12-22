@@ -60,7 +60,7 @@ export function ProductFilters({
 
   return (
     <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-10">
-      <div className="mb-6 flex items-center justify-between gap-3 border-y border-outline-variant py-2 lg:col-span-2 lg:mb-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 border-y border-outline-variant py-2 lg:col-span-2 lg:mb-8">
         <button
           type="button"
           aria-expanded={open}
@@ -73,13 +73,13 @@ export function ProductFilters({
         <p aria-live="polite" className="text-sm text-on-surface-variant">
           {count} {count === 1 ? "piece" : "pieces"}
         </p>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex min-w-0 max-w-full items-center gap-2 text-sm">
           <span className="hidden sm:inline">Sort by</span>
           <select
             aria-label="Sort by"
             value={get("sort") || "newest"}
             onChange={(e) => set({ sort: e.target.value === "newest" ? "" : e.target.value })}
-            className="min-h-11 bg-transparent pr-1 text-base font-semibold"
+            className="min-h-11 min-w-0 max-w-full bg-transparent pr-1 text-base font-semibold"
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>

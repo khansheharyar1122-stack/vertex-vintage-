@@ -19,7 +19,7 @@ export default async function ShippingPage() {
       <h2>Options and prices</h2>
       {methods.length ? (
         <>
-          <table className="mb-4 w-full max-w-xl text-left">
+          <table className="mb-4 w-full max-w-xl text-left [overflow-wrap:anywhere]">
             <thead className="border-b border-on-surface text-sm">
               <tr>
                 <th className="py-2 pr-4">Service</th>

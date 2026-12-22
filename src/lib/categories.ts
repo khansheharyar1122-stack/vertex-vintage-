@@ -1,4 +1,4 @@
-import { collection, getDocsFromServer } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { Category, Product } from "@/types";
 
@@ -29,7 +29,7 @@ export function mergeCategories(stored: Category[]): Category[] {
 export async function getCategories(): Promise<Category[]> {
   if (!isFirebaseConfigured) return CATEGORY_PRESETS;
   try {
-    const snap = await getDocsFromServer(collection(getFirebaseDb(), "categories"));
+    const snap = await getDocs(collection(getFirebaseDb(), "categories"));
     return mergeCategories(
       snap.docs.map((d) => ({
         slug: d.id,
