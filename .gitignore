@@ -1,8 +1,12 @@
 node_modules
 .next
 out
-.env
-.env.local
+.env*
+!.env.example
+# Firebase service account keys
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
 *.log
 .DS_Store
 
