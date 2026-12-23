@@ -16,6 +16,7 @@ import { CONDITION_GUIDE } from "@/lib/condition-guide";
 import { brandsIn, homeOf, piecesFor, railPieces, seeAllHref, spotlightPiece, stillOn } from "@/lib/home";
 import { summarise } from "@/lib/review-rules";
 import { CopyCode } from "./CopyCode";
+import { Monogram } from "./Monogram";
 import { Rail } from "./Rail";
 
 export interface HomeData {
@@ -31,7 +32,7 @@ const TONES = {
   olive: "bg-accent text-on-accent",
 };
 const quiet = (tone: HomeSection["tone"]) => (tone === "light" ? "text-on-surface-variant" : tone === "dark" ? "text-bone-muted" : "text-on-accent");
-const h2 = "headline text-[2.5rem] sm:text-5xl lg:text-7xl";
+const h2 = "headline text-4xl sm:text-5xl lg:text-6xl";
 
 /** 1 for a few short words, up to 3 for a long line. One long word also needs smaller type to fit a phone. */
 const lengthOf = (title: string) => {
@@ -46,24 +47,20 @@ export function HomeView(data: HomeData) {
   const photo = data.settings.heroImage;
   // A long headline is set smaller, so whatever the owner writes still fits.
   const size = {
-    1: "text-[clamp(3.25rem,16vw,6.5rem)] lg:text-[clamp(6rem,11.6vw,12.5rem)]",
-    2: "text-[clamp(2.4rem,11vw,5rem)] lg:text-[clamp(4rem,6.6vw,7.5rem)]",
-    3: "text-[clamp(1.9rem,8.5vw,4rem)] lg:text-[clamp(3rem,4.8vw,5.5rem)]",
+    1: "text-[clamp(3rem,14.5vw,6rem)] lg:text-[clamp(5rem,8.4vw,7.75rem)]",
+    2: "text-[clamp(2.4rem,11vw,5rem)] lg:text-[clamp(3.5rem,5.4vw,6rem)]",
+    3: "text-[clamp(1.9rem,8.5vw,4rem)] lg:text-[clamp(2.75rem,4.2vw,4.75rem)]",
   }[lengthOf(home.title)];
   const intro = (
-    <div className="wrap grid w-full gap-x-12 gap-y-6 lg:grid-cols-[1fr_minmax(300px,360px)] lg:items-end">
-      <h1 className={clsx("headline text-balance !leading-[0.92] !tracking-[-0.035em]", size)}>{home.title}</h1>
-      <div className="lg:pb-3">
-        {home.text && <p className={clsx("max-w-md text-lg leading-snug", photo ? "text-bone" : "text-bone-muted")}>{home.text}</p>}
-        <div className="mt-6 flex flex-wrap gap-3">
-          {home.button && (
-            <ButtonLink href={home.href || "/products"} variant="inverse" size="lg">
-              {home.button}
-            </ButtonLink>
-          )}
-        </div>
-      </div>
-    </div>
+    <>
+      <h1 className={clsx("headline text-balance !leading-[0.95] !tracking-[-0.035em]", size)}>{home.title}</h1>
+      {home.text && <p className={clsx("mt-6 max-w-md text-lg leading-snug lg:max-w-sm xl:mt-8 xl:max-w-md xl:text-xl xl:leading-snug", photo ? "text-bone" : "text-bone-muted")}>{home.text}</p>}
+      {home.button && (
+        <ButtonLink href={home.href || "/products"} variant="inverse" size="lg" className="mt-7">
+          {home.button}
+        </ButtonLink>
+      )}
+    </>
   );
 
   return (
@@ -73,15 +70,18 @@ export function HomeView(data: HomeData) {
           <div className="relative flex min-h-[calc(100svh-4rem)] items-end pb-10 pt-40 lg:min-h-[min(calc(100vh-72px),1000px)] lg:pb-14">
             <Image src={photo.url} alt="" fill priority sizes="100vw" className="object-cover" />
             <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-ink via-ink/55 to-ink/10" />
-            <div className="relative w-full">{intro}</div>
+            <div className="wrap relative w-full">{intro}</div>
           </div>
         ) : (
-          <div className="pt-10 lg:pt-16">
-            {intro}
-            <div className="mt-10 lg:mt-14">
+          <>
+            <div className="wrap relative grid lg:min-h-[min(33vw,520px)] lg:grid-cols-[1fr_1fr] lg:items-center">
+              <Monogram className="-mx-1 lg:absolute lg:right-6 lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(51.5vw,790px)] lg:-translate-y-1/2" />
+              <div className="relative mt-3 lg:mt-0 lg:pb-6 lg:pt-8">{intro}</div>
+            </div>
+            <div className="mt-8 lg:mt-5">
               <Rail pieces={rail} />
             </div>
-          </div>
+          </>
         )}
       </section>
       {home.sections
@@ -147,8 +147,8 @@ function Facts() {
       <ul className="wrap grid grid-cols-2 lg:grid-cols-4">
         {FACTS.map((f) => (
           <li key={f.title} className="border-outline-variant py-7 max-lg:odd:border-r max-lg:odd:pr-4 max-lg:even:pl-4 max-lg:[&:nth-child(n+3)]:border-t lg:border-r lg:px-7 lg:py-9 lg:first:pl-0 lg:last:border-0 lg:last:pr-0">
-            <h2 className="font-display text-lg font-bold leading-tight lg:text-xl">{f.title}</h2>
-            <p className="mt-2 text-[15px] text-on-surface-variant">{f.text}</p>
+            <h2 className="font-display text-lg font-bold leading-tight lg:text-[1.375rem]">{f.title}</h2>
+            <p className="mt-2 text-[15px] text-on-surface-variant lg:text-base">{f.text}</p>
             <Link href={f.href} className="text-link mt-2 inline-block py-1.5 text-[15px]">
               {f.link}
             </Link>
@@ -222,7 +222,7 @@ function Offer({ s }: { s: HomeSection }) {
     <section className={clsx(s.tone === "light" && "border-b border-outline-variant", TONES[s.tone])}>
       <div className={clsx("grid", s.image && "lg:grid-cols-2")}>
         <div className={clsx("flex flex-col items-start justify-center py-14 lg:py-20", s.image ? "px-margin-mobile lg:pl-[max(3rem,calc((100vw-1440px)/2+3rem))] lg:pr-12" : "wrap w-full")}>
-          <h2 className={clsx("headline max-w-5xl", { 1: "text-[clamp(3rem,15vw,5.5rem)]", 2: "text-[clamp(2.4rem,12vw,5rem)]", 3: "text-[clamp(1.9rem,8.5vw,4rem)]" }[lengthOf(s.title)], s.image || s.title.length > 24 ? "lg:text-7xl" : "lg:text-[7.5rem] lg:leading-[0.95]")}>{s.title}</h2>
+          <h2 className={clsx("headline max-w-5xl", { 1: "text-[clamp(3rem,15vw,5.5rem)]", 2: "text-[clamp(2.4rem,12vw,5rem)]", 3: "text-[clamp(1.9rem,8.5vw,4rem)]" }[lengthOf(s.title)], s.image || s.title.length > 24 ? "lg:text-6xl" : "lg:text-8xl")}>{s.title}</h2>
           {s.text && <p className={clsx("mt-5 max-w-xl whitespace-pre-line text-lg", quiet(s.tone))}>{s.text}</p>}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {s.button && (
@@ -286,7 +286,7 @@ function Spotlight({ s, products }: { s: HomeSection; products: Product[] }) {
         </Link>
         <div className="flex flex-col justify-center px-margin-mobile py-12 lg:py-20 lg:pl-16 lg:pr-[max(3rem,calc((100vw-1440px)/2+3rem))]">
           {s.title && <p className={clsx("text-lg", quiet(s.tone))}>{s.title}</p>}
-          <h2 className="headline mt-3 text-4xl lg:text-6xl">{p.title}</h2>
+          <h2 className="headline mt-3 text-4xl lg:text-5xl">{p.title}</h2>
           <p className={clsx("mt-5 line-clamp-4 max-w-lg text-lg", quiet(s.tone))}>{s.text || p.description}</p>
           {sizes.length > 0 && (
             <dl className="mt-9 grid max-w-lg grid-cols-2">
@@ -348,7 +348,7 @@ function Fit({ s }: { s: HomeSection }) {
         <div aria-hidden="true" className="grid gap-7 overflow-hidden lg:gap-9">
           {["62%", "92%", "125%"].map((w) => (
             <div key={w} className="w-max">
-              <span className="-ml-[0.05em] block font-display text-[5.5rem] font-extrabold leading-[0.85] tracking-[-0.03em] sm:text-9xl lg:text-[9.5rem]" style={{ fontStretch: w }}>
+              <span className="-ml-[0.05em] block font-display text-[5.5rem] font-extrabold leading-[0.85] tracking-[-0.03em] sm:text-9xl lg:text-[8rem]" style={{ fontStretch: w }}>
                 Large
               </span>
               <span className={clsx("mt-4 flex h-3 items-center border-x-2 border-current", s.tone === "light" ? "text-accent" : "text-accent-light")}>
@@ -434,7 +434,14 @@ function Grades({ s }: { s: HomeSection }) {
   return (
     <section className={clsx("py-16 lg:py-24", TONES.light)}>
       <div className="wrap">
-        <h2 className={clsx(h2, "max-w-4xl")}>{s.title}</h2>
+        <h2 className={clsx(h2, "max-w-4xl")}>
+          {/* Each sentence keeps to its own line where it fits. */}
+          {s.title.split(/(?<=[.!?]) /).map((line, i) => (
+            <span key={i} className="inline-block">
+              {line}&nbsp;
+            </span>
+          ))}
+        </h2>
         <dl className="mt-10 grid gap-px bg-outline-variant md:grid-cols-3">
           {CONDITION_GUIDE.map((c, i) => (
             <div key={c.label} className="flex flex-col bg-background py-6 md:px-7 md:first:pl-0 md:last:pr-0">
