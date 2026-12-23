@@ -23,4 +23,7 @@ export const MAX_HELD_ITEMS = 30;
 
 /** False when a live site would send customers to localhost. */
 export const isSiteUrlReady =
-  process.env.NODE_ENV !== "production" || /^(https:|http:\/\/(localhost|127\.))/.test(process.env.NEXT_PUBLIC_SITE_URL ?? "");
+  process.env.NODE_ENV !== "production" ||
+  (process.env.VERCEL ? /^https:\/\/(?!localhost|127\.)/ : /^(https:|http:\/\/(localhost|127\.))/).test(
+    process.env.NEXT_PUBLIC_SITE_URL ?? ""
+  );

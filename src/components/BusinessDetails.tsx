@@ -23,6 +23,15 @@ export function BusinessDetails({ s }: { s: StoreSettings }) {
   );
 }
 
-export function ContactEmail({ s }: { s: StoreSettings }) {
-  return s.contactEmail ? <a href={`mailto:${s.contactEmail}`}>{s.contactEmail}</a> : <a href="/contact">our contact page</a>;
+/** "at hello@…", or "through our contact page" until an email is set. */
+export function ContactEmail({ s, email = "at", page = "through" }: { s: StoreSettings; email?: string; page?: string }) {
+  return s.contactEmail ? (
+    <>
+      {email} <a href={`mailto:${s.contactEmail}`}>{s.contactEmail}</a>
+    </>
+  ) : (
+    <>
+      {page} <a href="/contact">our contact page</a>
+    </>
+  );
 }

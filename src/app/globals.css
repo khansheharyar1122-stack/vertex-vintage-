@@ -79,7 +79,7 @@
   .prose-page ul {
     @apply list-disc space-y-1.5 pl-5;
   }
-  .prose-page a {
+  .prose-page :where(a) {
     @apply underline decoration-outline underline-offset-4 hover:decoration-on-surface;
   }
 }

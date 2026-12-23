@@ -30,7 +30,7 @@ export default function AboutPage() {
         measurements.
       </p>
       <div className="mt-8">
-        <ButtonLink href="/products" size="lg">
+        <ButtonLink href="/products" size="lg" className="no-underline">
           Shop all
         </ButtonLink>
       </div>

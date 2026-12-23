@@ -20,7 +20,7 @@ export default async function ReturnsPage() {
       </p>
       <ul>
         <li>
-          Tell us clearly that you’re cancelling, by emailing <ContactEmail s={s} />. Include your order number.
+          Tell us clearly that you’re cancelling, <ContactEmail s={s} email="by emailing" />. Include your order number.
           You can use the form at the bottom of this page, but you don’t have to.
         </li>
         <li>Send the piece back within 14 days of telling us.</li>

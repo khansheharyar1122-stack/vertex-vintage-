@@ -65,7 +65,7 @@ export default async function TermsPage() {
       </p>
       <h2>Complaints and the law</h2>
       <p>
-        If something isn’t right, contact us at <ContactEmail s={s} /> and we’ll do our best to sort it out. These
+        If something isn’t right, contact us <ContactEmail s={s} /> and we’ll do our best to sort it out. These
         terms are governed by the law of England and Wales. If you live in Scotland or Northern Ireland, you can
         also bring a claim in your own courts and keep the protection of your local law.
       </p>

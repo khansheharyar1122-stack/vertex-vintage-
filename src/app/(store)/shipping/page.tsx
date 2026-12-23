@@ -52,7 +52,7 @@ export default async function ShippingPage() {
       <h2>If it’s late or doesn’t arrive</h2>
       <p>
         Unless we’ve agreed another date with you, we must deliver within 30 days of your order. Your order is
-        our responsibility until it reaches you, so if it’s lost or damaged on the way, tell us at{" "}
+        our responsibility until it reaches you, so if it’s lost or damaged on the way, tell us{" "}
         <ContactEmail s={s} /> and we’ll put it right. Because each piece is one of one, that usually means a
         refund instead of a replacement.
       </p>

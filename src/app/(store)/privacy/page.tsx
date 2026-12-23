@@ -85,7 +85,7 @@ export default async function PrivacyPage() {
       <h2>Your rights</h2>
       <p>
         You can ask for a copy of your information, ask us to correct, delete or stop using it, object to how
-        we use it, or ask for it in a form you can take elsewhere. Email <ContactEmail s={s} />. It’s free and
+        we use it, or ask for it in a form you can take elsewhere. <ContactEmail s={s} email="Email" page="Ask through" />. It’s free and
         we’ll reply within one month.
       </p>
       <p>
