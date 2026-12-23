@@ -28,3 +28,5 @@ jobs:
       - run: npm install --global firebase-tools@13.35.1
       - run: npm run test:integration
       - run: npm run build
+      # Loads the server from only the files a host would be sent.
+      - run: node scripts/check-bundle.mjs
