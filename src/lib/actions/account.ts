@@ -13,6 +13,7 @@ export interface OrderSummary {
   totalPence: number;
   itemCount: number;
   firstTitle: string;
+  image: string;
   createdAt: string;
   href: string;
 }
@@ -41,6 +42,7 @@ export async function getMyOrders(
           totalPence: o.totalPence,
           itemCount: o.items.length,
           firstTitle: o.items[0]?.title ?? "",
+          image: o.items[0]?.image ?? "",
           createdAt: o.createdAt,
           href: `/api/orders/${o.id}/access?t=${orderToken(o.id)}`,
         })),

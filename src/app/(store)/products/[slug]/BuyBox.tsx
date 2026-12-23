@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/Button";
 import { WishlistButton } from "@/components/WishlistButton";
 import { track } from "@/lib/analytics";
 import { toCartLine, useCartStore } from "@/lib/cart-store";
+import { formatGBP } from "@/lib/format";
 import { effectiveStock } from "@/lib/stock";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { Product } from "@/types";
@@ -16,6 +17,25 @@ export function BuyBox({ product }: { product: Product }) {
   const stock = effectiveStock(product);
 
   useEffect(() => track("view_item", [product]), [product]);
+
+  // On a phone, the button follows once it has scrolled off the top.
+  const box = useRef<HTMLDivElement>(null);
+  const [passed, setPassed] = useState(false);
+  useEffect(() => {
+    if (!box.current) return;
+    // Everything below the screen counts as in view, so only scrolling past is "out",
+    // even when a jump skips over the button.
+    const seen = new IntersectionObserver(([e]) => setPassed(!e.isIntersecting), { rootMargin: "0px 0px 100000px 0px" });
+    seen.observe(box.current);
+    return () => seen.disconnect();
+  }, []);
+
+  function buy() {
+    if (has) return open();
+    const line = toCartLine(product);
+    addLine(line);
+    track("add_to_cart", [line]);
+  }
 
   if (stock !== "available" && stock !== "reserved")
     return (
@@ -30,17 +50,12 @@ export function BuyBox({ product }: { product: Product }) {
 
   return (
     <div>
-      <div className="flex gap-2">
+      <div ref={box} className="flex gap-2">
         <Button
           size="lg"
           fullWidth
           disabled={stock === "reserved" && !has}
-          onClick={() => {
-            if (has) return open();
-            const line = toCartLine(product);
-            addLine(line);
-            track("add_to_cart", [line]);
-          }}
+          onClick={buy}
         >
           {has ? "In your bag. View bag" : stock === "reserved" ? "On hold" : "Add to bag"}
         </Button>
@@ -51,6 +66,17 @@ export function BuyBox({ product }: { product: Product }) {
           ? "Someone is paying for this right now. If they don’t finish within the hour, it goes back on sale."
           : "One available. Adding it to your bag doesn’t hold it."}
       </p>
+      {passed && (stock === "available" || has) && (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-4 border-t border-on-surface bg-background px-margin-mobile py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{product.title}</p>
+            <p className="text-sm text-on-surface-variant">
+              {formatGBP(product.pricePence)}, size {product.sizeLabel}
+            </p>
+          </div>
+          <Button onClick={buy}>{has ? "View bag" : "Add to bag"}</Button>
+        </div>
+      )}
     </div>
   );
 }

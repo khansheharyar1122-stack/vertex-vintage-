@@ -2,9 +2,11 @@
 
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   updateProfile,
   type User,
@@ -28,6 +30,15 @@ function friendlyAuthError(code: string): string {
       return "Incorrect email or password.";
     case "auth/too-many-requests":
       return "Too many attempts. Please wait a moment and try again.";
+    case "auth/network-request-failed":
+      return "We couldn’t connect. Check your internet and try again.";
+    case "auth/user-disabled":
+      return "This account is closed. Get in touch if that’s a mistake.";
+    case "auth/popup-blocked":
+      return "Your browser blocked the Google window. Allow pop-ups for this site, then try again.";
+    case "auth/operation-not-allowed":
+    case "auth/unauthorized-domain":
+      return "Google sign-in isn’t available right now. Use your email instead.";
     default:
       return "Something went wrong. Please try again.";
   }
@@ -99,6 +110,30 @@ export async function signIn(
           "Accounts aren't available right now. Please try again later.",
       };
     }
+    return { ok: false, error: friendlyAuthError(code) };
+  }
+}
+
+/** Gets the sign-in code ready, so the click can open Google's window at once.
+ * Safari blocks windows that open after a wait. */
+export function prepareSignIn(): void {
+  if (isFirebaseConfigured) getFirebaseAuth();
+}
+
+/** Signs in or creates the account, whichever applies. `error` is null when
+ * the customer closed Google's window themselves. */
+export async function signInWithGoogle(): Promise<{ ok: true } | { ok: false; error: string | null }> {
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const { user } = await signInWithPopup(getFirebaseAuth(), provider);
+    await ensureProfile(user);
+    return { ok: true };
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? "";
+    if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request" || code === "auth/user-cancelled")
+      return { ok: false, error: null };
+    console.error("[auth] Google sign-in failed:", code || err);
     return { ok: false, error: friendlyAuthError(code) };
   }
 }

@@ -6,7 +6,9 @@ import { useState } from "react";
 import { AuthFrame } from "@/components/AuthFrame";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { GoogleButton } from "@/components/GoogleButton";
 import { Notice } from "@/components/Notice";
+import { PasswordField } from "@/components/PasswordField";
 import { signUp } from "@/lib/firebase/auth";
 
 export function SignupForm({ next }: { next: string }) {
@@ -28,28 +30,27 @@ export function SignupForm({ next }: { next: string }) {
   }
 
   return (
-    <AuthFrame>
-      <h1 className="headline text-4xl lg:text-5xl">Create an account</h1>
-      <p className="mt-3 text-on-surface-variant">Keep your orders in one place. You can also check out without one.</p>
-      <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
+    <AuthFrame title="Create an account" intro="Keep your orders in one place. You can also check out without one." art="vintage-tees">
+      <GoogleButton onDone={() => router.push(next)} />
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Full name" autoComplete="name" required value={form.fullName} onChange={set("fullName")} />
         <Field label="Email" type="email" autoComplete="email" required value={form.email} onChange={set("email")} />
-        <Field label="Password" type="password" autoComplete="new-password" required hint="At least 8 characters." value={form.password} onChange={set("password")} />
+        <PasswordField autoComplete="new-password" required hint="At least 8 characters." value={form.password} onChange={set("password")} />
         {error && <Notice tone="error">{error}</Notice>}
         <Button type="submit" size="lg" fullWidth disabled={busy}>
           {busy ? "Creating account…" : "Create account"}
         </Button>
-        <p className="text-sm text-on-surface-variant">
-          We use your details as described in our{" "}
-          <Link href="/privacy" className="text-link">
-            privacy policy
-          </Link>
-          .
-        </p>
       </form>
-      <p className="mt-6">
+      <p className="mt-4 text-sm text-on-surface-variant">
+        Either way, we use your details as described in our{" "}
+        <Link href="/privacy" className="text-link">
+          privacy policy
+        </Link>
+        .
+      </p>
+      <p className="mt-8 border-t border-outline-variant pt-6">
         Already have one?{" "}
-        <Link href={`/login?next=${encodeURIComponent(next)}`} className="text-link">
+        <Link href={`/login?next=${encodeURIComponent(next)}`} className="text-link font-semibold">
           Sign in
         </Link>
       </p>

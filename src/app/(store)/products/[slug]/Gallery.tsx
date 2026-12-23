@@ -4,11 +4,15 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { GarmentFlat } from "@/components/GarmentFlat";
+import { PhotoViewer } from "./PhotoViewer";
 
 /** Swipe on a phone, scroll on a desktop. Every photo is reachable by both. */
 export function Gallery({ images, title, category }: { images: string[]; title: string; category: string }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
+  const [viewing, setViewing] = useState<number | null>(null);
+  // Sideways photos are shown whole, since cropping them to a tall frame would cut the piece off.
+  const [wide, setWide] = useState<string[]>([]);
   // The other photos wait for the first, which would otherwise share its
   // bandwidth with them on a slow phone. The timer covers a photo that fails.
   const [showRest, setShowRest] = useState(false);
@@ -44,19 +48,25 @@ export function Gallery({ images, title, category }: { images: string[]; title: 
             )}
           >
             {(i === 0 || showRest) && (
-              <Image
-                src={src}
-                alt={`${title}, photo ${i + 1} of ${images.length}`}
-                fill
-                priority={i === 0}
-                onLoad={i === 0 ? () => setShowRest(true) : undefined}
-                sizes={
-                  i === 0 || images.length % 2 === 0 && i === images.length - 1
-                    ? "(min-width: 1024px) 55vw, (min-width: 768px) 48vw, 100vw"
-                    : "(min-width: 1024px) 28vw, (min-width: 768px) 48vw, 100vw"
-                }
-                className="object-cover"
-              />
+              <button type="button" aria-label={`Enlarge photo ${i + 1}`} onClick={() => setViewing(i)} className="absolute inset-0 cursor-zoom-in">
+                <Image
+                  src={src}
+                  alt={`${title}, photo ${i + 1} of ${images.length}`}
+                  fill
+                  priority={i === 0}
+                  onLoad={(e) => {
+                    if (i === 0) setShowRest(true);
+                    const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
+                    if (w > h * 1.05) setWide((x) => (x.includes(src) ? x : [...x, src]));
+                  }}
+                  sizes={
+                    i === 0 || images.length % 2 === 0 && i === images.length - 1
+                      ? "(min-width: 1024px) 55vw, (min-width: 768px) 48vw, 100vw"
+                      : "(min-width: 1024px) 28vw, (min-width: 768px) 48vw, 100vw"
+                  }
+                  className={wide.includes(src) ? "object-contain" : "object-cover"}
+                />
+              </button>
             )}
           </div>
         ))}
@@ -77,6 +87,7 @@ export function Gallery({ images, title, category }: { images: string[]; title: 
           ))}
         </div>
       )}
+      <PhotoViewer images={images} title={title} at={viewing} onChange={setViewing} />
     </div>
   );
 }

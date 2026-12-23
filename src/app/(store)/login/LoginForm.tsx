@@ -6,14 +6,17 @@ import { useState } from "react";
 import { AuthFrame } from "@/components/AuthFrame";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { GoogleButton } from "@/components/GoogleButton";
 import { Notice } from "@/components/Notice";
+import { PasswordField } from "@/components/PasswordField";
 import { resetPassword, signIn } from "@/lib/firebase/auth";
 
 export function LoginForm({ next }: { next: string }) {
   const router = useRouter();
+  // The shop's own login is email and password only.
+  const admin = /^\/admin(\/|$|\?)/.test(next);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [resetSent, setResetSent] = useState(false);
@@ -37,20 +40,19 @@ export function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <AuthFrame>
-      <h1 className="headline text-4xl lg:text-5xl">Sign in</h1>
-      <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
+    <AuthFrame
+      title={admin ? "Shop admin" : "Sign in"}
+      intro={admin ? "Orders, stock and settings." : "Your orders and their tracking, in one place."}
+      art={admin ? "jackets" : "sweatshirts-hoodies"}
+    >
+      {!admin && <GoogleButton onDone={() => router.push(next)} />}
+      <form onSubmit={submit} className="flex flex-col gap-4">
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <div>
-          <Field label="Password" type={show ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          <div className="mt-1 flex justify-between text-sm">
-            <button type="button" aria-pressed={show} onClick={() => setShow((v) => !v)} className="min-h-10 underline underline-offset-4">
-              {show ? "Hide password" : "Show password"}
-            </button>
-            <button type="button" onClick={forgot} className="min-h-10 underline underline-offset-4">
-              Forgot password
-            </button>
-          </div>
+          <PasswordField autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" onClick={forgot} className="mt-1 min-h-10 text-sm underline underline-offset-4">
+            Forgot password
+          </button>
         </div>
         {resetSent && <Notice tone="success">If that email has an account, a reset link is on its way.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
@@ -58,12 +60,14 @@ export function LoginForm({ next }: { next: string }) {
           {busy ? "Signing in…" : "Sign in"}
         </Button>
       </form>
-      <p className="mt-6">
-        New here?{" "}
-        <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-link">
-          Create an account
-        </Link>
-      </p>
+      {!admin && (
+        <p className="mt-8 border-t border-outline-variant pt-6">
+          New here?{" "}
+          <Link href={`/signup?next=${encodeURIComponent(next)}`} className="text-link font-semibold">
+            Create an account
+          </Link>
+        </p>
+      )}
     </AuthFrame>
   );
 }

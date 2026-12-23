@@ -1,10 +1,12 @@
 "use client";
 
 import type { User } from "firebase/auth";
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/Badge";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { Icon } from "@/components/Icon";
 import { Notice } from "@/components/Notice";
 import { PageTitle } from "@/components/PageTitle";
 import { forgetOrders, getMyOrders, type OrderSummary } from "@/lib/actions/account";
@@ -58,51 +60,58 @@ export function AccountClient() {
     );
 
   return (
-    <div className="wrap pb-20 pt-10 lg:pt-14">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="headline text-4xl">Your orders</h1>
-          <p className="mt-2 break-all text-on-surface-variant">{user.email}</p>
-        </div>
-        <Button variant="secondary" onClick={async () => {
+    <div className="wrap pb-20">
+      <PageTitle title="Your orders">
+        <p className="break-all">Signed in as {user.email}</p>
+        <Button
+          variant="secondary"
+          className="mt-3"
+          onClick={async () => {
             await forgetOrders().catch(() => {});
             await signOutUser();
-          }}>
+          }}
+        >
           Sign out
         </Button>
-      </div>
-      <div className="mt-8">
-        {error ? (
-          <Notice tone="error">{error}</Notice>
-        ) : !orders ? (
-          <p role="status">Loading your orders…</p>
-        ) : !orders.length ? (
-          <EmptyState title="No orders yet" action={<ButtonLink href="/products">Shop all</ButtonLink>} />
-        ) : (
-          <ul className="divide-y divide-outline-variant border-y border-outline-variant">
-            {orders.map((o) => (
-              <li key={o.id}>
-                {/* A plain link: this address sets a cookie and redirects. */}
-                <a href={o.href} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4 hover:bg-surface-container-low">
+      </PageTitle>
+      {error ? (
+        <Notice tone="error">{error}</Notice>
+      ) : !orders ? (
+        <p role="status">Loading your orders…</p>
+      ) : !orders.length ? (
+        <EmptyState title="No orders yet" action={<ButtonLink href="/products">Shop all</ButtonLink>}>
+          When you buy something, you can follow it from here.
+        </EmptyState>
+      ) : (
+        <ul className="-mt-8 divide-y divide-outline-variant border-b border-outline-variant lg:-mt-10">
+          {orders.map((o) => (
+            <li key={o.id}>
+              {/* A plain link: this address sets a cookie and redirects. */}
+              <a href={o.href} className="group flex items-center gap-4 py-5 sm:gap-6">
+                <span className="relative block aspect-[4/5] w-20 flex-shrink-0 overflow-hidden bg-surface-container sm:w-24">
+                  {o.image && <Image src={o.image} alt="" fill sizes="96px" className="object-cover" />}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                   <span>
-                    <span className="block font-semibold">
+                    <span className="block font-display text-lg font-semibold leading-snug group-hover:underline">
                       {o.firstTitle}
                       {o.itemCount > 1 && ` and ${o.itemCount - 1} more`}
                     </span>
-                    <span className="text-sm text-on-surface-variant">
+                    <span className="mt-0.5 block text-sm text-on-surface-variant">
                       {o.orderNumber}, {formatDate(o.createdAt)}
                     </span>
                   </span>
-                  <span className="flex items-center gap-4">
+                  <span className="flex items-center gap-4 sm:gap-6">
                     <Badge>{ORDER_LABELS[o.status]}</Badge>
-                    <span className="font-semibold">{formatGBP(o.totalPence)}</span>
+                    <span className="font-semibold sm:w-20 sm:text-right">{formatGBP(o.totalPence)}</span>
                   </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+                </span>
+                <Icon name="arrow_forward" size={20} className="hidden transition-transform group-hover:translate-x-1 sm:block" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

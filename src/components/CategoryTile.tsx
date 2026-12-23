@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import Image from "next/image";
 import Link from "next/link";
 import { GarmentFlat, hasFlat } from "./GarmentFlat";
@@ -11,11 +12,11 @@ export function CategoryTile({ slug, title, count, cover }: { slug: string; titl
         {cover ? (
           <Image src={cover} alt="" fill sizes="(min-width: 1024px) 33vw, 50vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
         ) : (
-          <span className="flat flex h-full items-center justify-center p-[12%]">
+          <span className={clsx("flat flex h-full items-center justify-center p-[12%]", !hasFlat(slug) && "bg-ink")}>
             {hasFlat(slug) ? (
               <GarmentFlat category={slug} className="h-full w-full" />
             ) : (
-              <Image src="/brand/icon-512.png" alt="" width={512} height={512} className="h-auto w-1/2" />
+              <Image src="/brand/mark.png" alt="" width={444} height={276} className="h-auto w-2/3" />
             )}
           </span>
         )}

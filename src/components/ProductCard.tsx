@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import clsx from "clsx";
 import type { Product } from "@/types";
 import { formatGBP } from "@/lib/format";
 import { effectiveStock, isNewDrop } from "@/lib/stock";
@@ -46,11 +47,11 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
       <WishlistButton
         id={p.id}
         title={p.title}
-        className="absolute right-1 top-1 z-10 rounded-full text-ink [&>svg]:drop-shadow-[0_0_3px_rgba(255,255,255,0.95)]"
+        className="absolute right-1 top-1 z-10 text-ink before:absolute before:inset-1 before:-z-10 before:rounded-full before:bg-bone/90"
       />
       <div className="flex flex-1 items-start justify-between gap-2 pt-3">
         <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold leading-snug">
+          <h3 className="line-clamp-3 text-[15px] font-semibold leading-snug">
             {/* Stretches over the card so the photo is part of the same link. */}
             <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0">
               {p.title}
@@ -69,7 +70,8 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
 
 export function ProductGrid({ products }: { products: Product[] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4">
+    // Three or fewer get wider columns, so a small drop still fills the row.
+    <div className={clsx("grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:gap-y-12", products.length > 3 && "lg:grid-cols-4")}>
       {products.map((p, i) => (
         <ProductCard key={p.id} product={p} priority={i < 2} />
       ))}

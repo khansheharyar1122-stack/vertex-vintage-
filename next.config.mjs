@@ -20,7 +20,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   `img-src ${list("'self' data: blob: https://firebasestorage.googleapis.com", local, ga, meta, tiktok)}`,
   `connect-src ${list("'self' https://*.googleapis.com", dev && "ws:", local, ga, meta, tiktok)}`,
-  `frame-src ${list("'self'", env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN && `https://${env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}`)}`,
+  `frame-src ${list("'self'", local, env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN && `https://${env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}`)}`,
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",

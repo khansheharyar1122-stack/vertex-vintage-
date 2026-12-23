@@ -28,7 +28,8 @@ export default async function PrivacyPage() {
         </li>
         <li>
           <b>Accounts.</b> Your name, email and password, if you choose to create one. Passwords are handled by
-          Google Firebase and we can’t see them. We use this to provide the account you asked for.
+          Google Firebase and we can’t see them. If you continue with Google instead, Google gives us your name,
+          email address and profile picture link. We use this to provide the account you asked for.
         </li>
         <li>
           <b>Emails about new pieces.</b> Your email address, only if you sign up. We rely on your consent, which
