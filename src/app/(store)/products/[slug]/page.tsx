@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { drawnKeys, GarmentFlat } from "@/components/GarmentFlat";
 import { JsonLd } from "@/components/JsonLd";
 import { ProductGrid } from "@/components/ProductCard";
 import { CONDITION_GUIDE } from "@/lib/condition-guide";
@@ -50,6 +51,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const stock = effectiveStock(p);
   const url = `${SITE_URL}/products/${p.slug}`;
   const measured = (Object.keys(MEASUREMENT_LABELS) as MeasurementKey[]).filter((k) => p.measurements[k]);
+  const onDrawing = drawnKeys(p.category).some((k) => p.measurements[k]);
   const methods = settings.shippingMethods.filter((m) => m.active);
   const whatsapp = productInquiryLink(p.title, p.sku);
   const facts = [
@@ -112,7 +114,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </nav>
 
         <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
-          <Gallery images={p.images.map((i) => i.url)} title={p.title} />
+          <Gallery images={p.images.map((i) => i.url)} title={p.title} category={p.category} />
 
           <div className="md:sticky md:top-24 md:self-start">
             <h1 className="headline text-3xl lg:text-[2.6rem]">{p.title}</h1>
@@ -135,6 +137,14 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <Section title="Measurements">
               {measured.length ? (
                 <>
+                  {onDrawing && (
+                    <figure className="flat mb-4 bg-surface-container-low p-5">
+                      <GarmentFlat category={p.category} measurements={p.measurements} className="mx-auto h-auto w-full max-w-[400px]" />
+                      <figcaption className="mt-3 text-center text-sm text-on-surface-variant">
+                        The drawing shows where we measure, not this exact piece.
+                      </figcaption>
+                    </figure>
+                  )}
                   <table className="w-full text-left">
                     <tbody>
                       {measured.map((k) => (

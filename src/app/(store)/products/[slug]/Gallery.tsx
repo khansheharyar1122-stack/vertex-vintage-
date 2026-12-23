@@ -3,10 +3,10 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Icon } from "@/components/Icon";
+import { GarmentFlat } from "@/components/GarmentFlat";
 
 /** Swipe on a phone, scroll on a desktop. Every photo is reachable by both. */
-export function Gallery({ images, title }: { images: string[]; title: string }) {
+export function Gallery({ images, title, category }: { images: string[]; title: string; category: string }) {
   const track = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(0);
   // The other photos wait for the first, which would otherwise share its
@@ -19,8 +19,8 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
 
   if (!images.length)
     return (
-      <div className="flex aspect-[4/5] items-center justify-center bg-surface-container text-outline">
-        <Icon name="image" size={48} />
+      <div className="flat flex aspect-[4/5] items-center justify-center bg-surface-container p-[14%]">
+        <GarmentFlat category={category} className="h-full w-full" />
       </div>
     );
 

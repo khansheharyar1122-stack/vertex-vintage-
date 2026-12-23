@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { PageTitle } from "@/components/PageTitle";
 import { ProductGrid } from "@/components/ProductCard";
 import { getShopProducts, matchesSearch } from "@/lib/products";
 
@@ -15,9 +16,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const results = q ? all.filter((p) => matchesSearch(p, q)) : [];
 
   return (
-    <div className="wrap pb-20 pt-10 lg:pt-14">
-      <h1 className="headline text-4xl sm:text-5xl">Search</h1>
-      <form action="/search" role="search" className="mt-6 flex max-w-2xl gap-2">
+    <div className="wrap pb-20">
+      <PageTitle title="Search" />
+      <form action="/search" role="search" className="flex max-w-2xl gap-2">
         <input name="q" type="search" defaultValue={q} key={q} aria-label="Search the shop" placeholder="Brand, item, colour or size" className="field" />
         <Button type="submit">Search</Button>
       </form>
@@ -39,7 +40,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <h2 className="mb-6 font-display text-xl font-bold">Latest pieces</h2>
             <ProductGrid products={all.slice(0, 4)} />
           </>
-        ) : null}
+        ) : (
+          <EmptyState title="Nothing to search yet" art="vintage-tees" action={<ButtonLink href="#newsletter">Tell me when it changes</ButtonLink>}>
+            The first pieces are on their way.
+          </EmptyState>
+        )}
       </div>
     </div>
   );

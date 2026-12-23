@@ -14,7 +14,7 @@ export function NewsletterForm() {
 
   return (
     <form
-      className="w-full max-w-md"
+      className="w-full max-w-lg lg:justify-self-end"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -35,9 +35,9 @@ export function NewsletterForm() {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full min-w-0 flex-1 rounded-[2px] border border-bone-muted bg-transparent px-3.5 py-2.5 text-base text-bone"
+          className="w-full min-w-0 flex-1 rounded-[2px] border border-bone-muted bg-transparent px-3.5 py-3.5 text-base text-bone"
         />
-        <Button type="submit" variant="inverse" disabled={busy}>
+        <Button type="submit" variant="inverse" size="lg" disabled={busy}>
           {busy ? "Signing up…" : "Sign up"}
         </Button>
       </div>

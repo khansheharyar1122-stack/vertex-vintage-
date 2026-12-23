@@ -6,6 +6,7 @@ import { Badge } from "@/components/Badge";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageTitle";
 import { forgetOrders, getMyOrders, type OrderSummary } from "@/lib/actions/account";
 import { signOutUser, subscribeToAuth } from "@/lib/firebase/auth";
 import { formatDate, formatGBP } from "@/lib/format";
@@ -37,9 +38,10 @@ export function AccountClient() {
   if (user === undefined) return <p role="status" className="wrap py-14">Loading your account…</p>;
   if (!user)
     return (
-      <div className="wrap py-14">
-        <h1 className="headline mb-8 text-4xl">Your account</h1>
+      <div className="wrap pb-20">
+        <PageTitle title="Your account" />
         <EmptyState
+          art="sweatshirts-hoodies"
           title="Sign in to see your orders"
           action={
             <>

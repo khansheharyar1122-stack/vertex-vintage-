@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import clsx from "clsx";
 import { Button, ButtonLink } from "@/components/Button";
+import { Icon, type IconName } from "@/components/Icon";
 import { checkAdmin, type Result } from "@/lib/actions/admin";
 import { signOutUser, subscribeToAuth } from "@/lib/firebase/auth";
 
@@ -45,12 +46,14 @@ export function useAdminData<T>(action: (token: string) => Promise<Result<T>>) {
   return { data, error, loaded, reload };
 }
 
-const NAV = [
-  { href: "/admin", label: "Home" },
-  { href: "/admin/orders", label: "Orders" },
-  { href: "/admin/products", label: "Products" },
-  { href: "/admin/reports", label: "Sales" },
-  { href: "/admin/settings", label: "Settings" },
+const NAV: { href: string; label: string; icon: IconName; phone?: boolean }[] = [
+  { href: "/admin", label: "Home", icon: "home", phone: true },
+  { href: "/admin/orders", label: "Orders", icon: "orders", phone: true },
+  { href: "/admin/products", label: "Products", icon: "tag", phone: true },
+  { href: "/admin/categories", label: "Categories", icon: "grid" },
+  { href: "/admin/coupons", label: "Promo codes", icon: "ticket" },
+  { href: "/admin/reports", label: "Sales", icon: "chart", phone: true },
+  { href: "/admin/settings", label: "Settings", icon: "settings", phone: true },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -85,7 +88,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   if (user === undefined || (user && status === "checking"))
-    return <p role="status" className="p-8">Checking your access…</p>;
+    return (
+      <div role="status" className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-ink text-bone">
+        <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-auto w-32 animate-pulse" />
+        Opening your shop…
+      </div>
+    );
   if (!user)
     return (
       <Gate title="Shop admin">
@@ -110,32 +118,55 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isCurrent = (href: string) => (href === "/admin" ? pathname === href : pathname.startsWith(href));
   return (
     <CallContext.Provider value={call}>
-      <header className="bg-ink text-bone">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4">
-          <Link href="/admin" aria-label="Admin home">
-            <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-8 w-auto" />
+      <div className="lg:grid lg:grid-cols-[232px_1fr]">
+        <aside aria-label="Sidebar" className="hidden bg-ink text-bone lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:overflow-y-auto">
+          <Link href="/admin" aria-label="Admin home" className="px-6 pb-8 pt-7">
+            <Image src="/brand/logo.png" alt="" width={1220} height={820} priority className="h-auto w-28" />
           </Link>
-          <nav aria-label="Admin" className="hidden gap-6 sm:flex">
+          <nav aria-label="Admin" className="flex flex-col gap-0.5 px-3">
             {NAV.map((n) => (
-              <Link key={n.href} href={n.href} aria-current={isCurrent(n.href) ? "page" : undefined} className={clsx("border-b py-1", isCurrent(n.href) ? "border-bone" : "border-transparent text-bone-muted hover:text-bone")}>
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={isCurrent(n.href) ? "page" : undefined}
+                className={clsx("flex min-h-11 items-center gap-3 rounded-sm px-3", isCurrent(n.href) ? "bg-bone font-semibold text-ink" : "text-bone-muted hover:bg-ink-raised hover:text-bone")}
+              >
+                <Icon name={n.icon} size={20} />
                 {n.label}
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-4 text-sm">
-            <Link href="/" className="py-2 underline underline-offset-4">
-              View shop
-            </Link>
-            <button type="button" onClick={() => signOutUser()} className="py-2 underline underline-offset-4">
-              Sign out
+          <div className="mt-auto flex flex-col px-3 pb-5 pt-8 text-[15px]">
+            <a href="/" target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-sm px-3 text-bone-muted hover:bg-ink-raised hover:text-bone">
+              <Icon name="external" size={20} /> View shop
+            </a>
+            <button type="button" onClick={() => signOutUser()} className="flex min-h-11 items-center gap-3 rounded-sm px-3 text-left text-bone-muted hover:bg-ink-raised hover:text-bone">
+              <Icon name="logout" size={20} /> Sign out
             </button>
           </div>
+        </aside>
+
+        <div className="min-w-0">
+          <header className="flex h-14 items-center justify-between bg-ink px-4 text-bone lg:hidden">
+            <Link href="/admin" aria-label="Admin home">
+              <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-8 w-auto" />
+            </Link>
+            <div className="-mr-2 flex">
+              <a href="/" target="_blank" rel="noopener" aria-label="View shop" className="flex h-11 w-11 items-center justify-center">
+                <Icon name="external" size={22} />
+              </a>
+              <button type="button" onClick={() => signOutUser()} aria-label="Sign out" className="flex h-11 w-11 items-center justify-center">
+                <Icon name="logout" size={22} />
+              </button>
+            </div>
+          </header>
+          <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 lg:px-10 lg:pb-16 lg:pt-10">{children}</main>
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-4 pb-28 pt-6 sm:pb-16">{children}</main>
-      <nav aria-label="Admin" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-ink-line bg-ink pb-[env(safe-area-inset-bottom)] text-bone sm:hidden">
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} aria-current={isCurrent(n.href) ? "page" : undefined} className={clsx("flex h-14 items-center justify-center border-t-2 text-[13px]", isCurrent(n.href) ? "border-accent-light font-semibold" : "border-transparent text-bone-muted")}>
+      </div>
+      <nav aria-label="Admin" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-ink-line bg-ink pb-[env(safe-area-inset-bottom)] text-bone lg:hidden">
+        {NAV.filter((n) => n.phone).map((n) => (
+          <Link key={n.href} href={n.href} aria-current={isCurrent(n.href) ? "page" : undefined} className={clsx("flex h-16 flex-col items-center justify-center gap-1 text-xs", isCurrent(n.href) ? "font-semibold text-bone" : "text-bone-muted")}>
+            <Icon name={n.icon} size={22} className={isCurrent(n.href) ? "text-accent-light" : undefined} />
             {n.label}
           </Link>
         ))}

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
-import { Loading, OrderBadge, PageHead } from "@/components/admin/ui";
+import { Blank, Loading, OrderBadge, PageHead, SearchBox, Tabs } from "@/components/admin/ui";
 import { Button } from "@/components/Button";
 import { findOrders, listOrders } from "@/lib/actions/admin";
 import { formatDate, formatGBP } from "@/lib/format";
@@ -13,16 +13,16 @@ import type { Order } from "@/types";
 
 const LIVE = ["confirmed", "packing", "dispatched", "delivered"];
 const VIEWS: Record<string, { label: string; test: (o: Order) => boolean }> = {
-  "": { label: "All orders", test: (o) => o.status !== "expired" },
+  "": { label: "All", test: (o) => o.status !== "expired" },
   pack: { label: "To pack and send", test: (o) => o.status === "confirmed" || o.status === "packing" },
   way: { label: "On the way", test: (o) => o.status === "dispatched" },
   done: { label: "Delivered", test: (o) => o.status === "delivered" },
-  refund: { label: "Refunds due", test: (o) => o.paymentStatus === "refund_pending" },
-  dispute: { label: "Payment disputes", test: (o) => Boolean(o.dispute) },
+  refund: { label: "Refunds to send", test: (o) => o.paymentStatus === "refund_pending" },
+  dispute: { label: "Disputes", test: (o) => Boolean(o.dispute) },
   email: { label: "Emails that didn’t send", test: (o) => Boolean(o.emailFailed) },
   cash: { label: "Cash to collect", test: (o) => o.paymentMethod === "cod" && o.paymentStatus === "unpaid" && LIVE.includes(o.status) },
   unpaid: { label: "Waiting for payment", test: (o) => o.status === "pending_payment" },
-  closed: { label: "Cancelled, returned or expired", test: (o) => ["cancelled", "returned", "expired"].includes(o.status) },
+  closed: { label: "Closed", test: (o) => ["cancelled", "returned", "expired"].includes(o.status) },
 };
 
 function Orders() {
@@ -45,24 +45,25 @@ function Orders() {
           .includes(needle)
     ) ?? [];
 
+  // The rarer problems get a tab only while there are some.
+  const tabs = Object.entries(VIEWS)
+    .map(([value, v]) => ({ value, label: v.label, count: data?.filter(v.test).length }))
+    .filter((t) => !["dispute", "email", "cash"].includes(t.value) || t.count || t.value === view);
+
   return (
     <>
       <PageHead title="Orders" />
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_260px]">
-        <input type="search" aria-label="Search orders" placeholder="Order, name, email, postcode or VTX" value={q} onChange={(e) => { setQ(e.target.value); setOlder(null); }} className="field" />
-        <select aria-label="Show" value={view} onChange={(e) => { setView(e.target.value); setOlder(null); }} className="field min-h-[50px]">
-          {Object.entries(VIEWS).map(([k, v]) => (
-            <option key={k} value={k}>
-              {v.label}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Tabs label="Show" tabs={tabs} value={view} onChange={(v) => { setView(v); setOlder(null); }} />
+      <SearchBox label="Search orders" placeholder="Order, name, email, postcode or VTX" value={q} onChange={(e) => { setQ(e.target.value); setOlder(null); }} />
       {!data ? (
         <Loading error={error} reload={reload} />
+      ) : !data.length ? (
+        <Blank icon="orders" title="No orders yet">
+          When someone buys, their order lands here with their address and what to pack.
+        </Blank>
       ) : !shown.length ? (
         <div className="py-10 text-on-surface-variant">
-          <p>{data.length ? "No orders match." : "No orders yet."}</p>
+          <p>{needle ? "No orders match." : "Nothing here right now."}</p>
           {data.length >= 500 && !older && (
             <>
               <p className="mt-1">This list has your latest 500 orders. For an older one, enter the full order number or email.</p>
@@ -81,22 +82,26 @@ function Orders() {
           )}
         </div>
       ) : (
-        <ul className="divide-y divide-outline-variant border-y border-outline-variant">
+        <ul className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface-container-lowest">
           {shown.map((o) => (
             <li key={o.id}>
-              <Link href={`/admin/orders/${o.id}`} className="block py-3 hover:bg-surface-container-low">
-                <span className="flex items-center justify-between gap-3">
-                  <span className="font-semibold">{o.orderNumber}</span>
+              <Link href={`/admin/orders/${o.id}`} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 px-4 py-4 hover:bg-surface-container-low lg:grid-cols-[1.2fr_1.6fr_1.3fr_1fr_5rem] lg:px-6">
+                <span>
+                  <span className="block font-semibold">{o.orderNumber}</span>
+                  <span className="text-sm text-on-surface-variant">{formatDate(o.createdAt, true)}</span>
+                </span>
+                <span className="justify-self-end lg:order-3 lg:justify-self-start">
                   <OrderBadge status={o.status} />
                 </span>
-                <span className="mt-1 flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate">
-                    {o.customer.name}, {o.items.length} {o.items.length === 1 ? "piece" : "pieces"}
+                <span className="min-w-0 lg:order-1">
+                  <span className="block truncate">{o.customer.name}</span>
+                  <span className="text-sm text-on-surface-variant">
+                    {o.items.length} {o.items.length === 1 ? "piece" : "pieces"} to {o.shippingAddress.postcode}
                   </span>
-                  <span className="font-semibold">{formatGBP(o.totalPence)}</span>
                 </span>
-                <span className="text-sm text-on-surface-variant">
-                  {formatDate(o.createdAt, true)}. {METHOD_LABELS[o.paymentMethod]}, {PAYMENT_LABELS[o.paymentStatus].toLowerCase()}
+                <span className="text-right font-semibold tabular-nums lg:order-4">{formatGBP(o.totalPence)}</span>
+                <span className="col-span-2 text-sm text-on-surface-variant lg:order-2 lg:col-span-1">
+                  {METHOD_LABELS[o.paymentMethod]}, {PAYMENT_LABELS[o.paymentStatus].toLowerCase()}
                 </span>
               </Link>
             </li>

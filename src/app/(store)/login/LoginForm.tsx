@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AuthFrame } from "@/components/AuthFrame";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
@@ -36,8 +37,8 @@ export function LoginForm({ next }: { next: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-md px-margin-mobile py-14">
-      <h1 className="headline text-4xl">Sign in</h1>
+    <AuthFrame>
+      <h1 className="headline text-4xl lg:text-5xl">Sign in</h1>
       <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
         <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <div>
@@ -63,6 +64,6 @@ export function LoginForm({ next }: { next: string }) {
           Create an account
         </Link>
       </p>
-    </div>
+    </AuthFrame>
   );
 }

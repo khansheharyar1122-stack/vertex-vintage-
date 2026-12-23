@@ -19,6 +19,14 @@ interface MethodForm {
   active: boolean;
 }
 
+const SECTIONS = [
+  ["business", "Business details"],
+  ["contact", "Contact"],
+  ["delivery", "Delivery options"],
+  ["cash", "Cash on delivery"],
+  ["homepage", "Homepage"],
+];
+
 export default function SettingsPage() {
   const { data, error, reload } = useAdminData(readSettings);
   // Remount when saved data reloads so the form always starts from it.
@@ -42,6 +50,11 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+
+  // The page loads its data first, so a link to one section has to be followed again.
+  useEffect(() => {
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, []);
 
   const touch = () => {
     setDirty(true);
@@ -82,13 +95,45 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
 
   return (
     <form onSubmit={save}>
-      <PageHead title="Settings">
-        <ButtonLink href="/admin/coupons" variant="secondary">
+      <PageHead title="Settings" note="What customers see about your shop, and how it takes orders.">
+        <ButtonLink href="/admin/coupons" variant="secondary" className="lg:hidden">
           Promo codes
         </ButtonLink>
       </PageHead>
-      <div className="grid gap-4">
-        <Panel title="Delivery options">
+      <div className="lg:grid lg:grid-cols-[180px_1fr] lg:gap-10">
+      <nav aria-label="Settings sections" className="hidden lg:block">
+        <ul className="sticky top-10 border-l border-outline-variant">
+          {SECTIONS.map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="block py-2 pl-4 text-on-surface-variant hover:text-on-surface">
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className="grid min-w-0 gap-5">
+        <Panel id="business" title="Business details" note="Shown on your contact, privacy and terms pages. UK law says an online shop must publish its name and address.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Registered or trading name" className="sm:col-span-2" {...text("legalName")} />
+            <div className="sm:col-span-2">
+              <TextArea label="Business address" rows={3} value={s.legalAddress} onChange={(e) => { touch(); setS({ ...s, legalAddress: e.target.value }); }} />
+            </div>
+            <Field label="Company number" hint="If you’re a limited company." {...text("companyNumber")} />
+            <Field label="VAT number" hint="If you’re VAT registered." {...text("vatNumber")} />
+          </div>
+        </Panel>
+
+        <Panel id="contact" title="Contact" note="How customers reach you.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Email" type="email" hint="Shown on the shop. New order alerts go here too." {...text("contactEmail")} />
+            <Field label="Phone" type="tel" {...text("contactPhone")} />
+            <Field label="Instagram link" type="url" placeholder="https://" {...text("instagram")} />
+            <Field label="TikTok link" type="url" placeholder="https://" {...text("tiktok")} />
+          </div>
+        </Panel>
+
+        <Panel id="delivery" title="Delivery options" note="What customers choose from at checkout. You need at least one.">
           <div className="grid gap-5">
             {methods.map((m) => (
               <fieldset key={m.id} className="grid gap-3 border-b border-outline-variant pb-5 sm:grid-cols-[1.3fr_1.3fr_.7fr]">
@@ -111,7 +156,7 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
           </div>
         </Panel>
 
-        <Panel title="Cash on delivery">
+        <Panel id="cash" title="Cash on delivery">
           <Check label="Let customers pay in cash on delivery" checked={s.codEnabled} onChange={(e) => { touch(); setS({ ...s, codEnabled: e.target.checked }); }} />
           <p className="mb-4 text-sm text-on-surface-variant">
             Check that your courier collects cash before you switch this on. Orders are confirmed with nothing paid, so someone can take pieces off sale without buying them. Each customer is limited to 2 pieces and one open order.
@@ -119,37 +164,15 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
           <Field label="Largest cash order (£)" inputMode="decimal" hint="Leave blank for no limit." value={codMax} onChange={(e) => { touch(); setCodMax(e.target.value); }} />
         </Panel>
 
-        <Panel title="Contact">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Email" type="email" hint="Shown on the shop. New order alerts go here too." {...text("contactEmail")} />
-            <Field label="Phone" type="tel" {...text("contactPhone")} />
-            <Field label="Instagram link" type="url" placeholder="https://" {...text("instagram")} />
-            <Field label="TikTok link" type="url" placeholder="https://" {...text("tiktok")} />
-          </div>
-        </Panel>
-
-        <Panel title="Business details">
-          <p className="mb-4 text-sm text-on-surface-variant">
-            Shown on your contact, privacy and terms pages. UK law says an online shop must publish its name and address.
-          </p>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Registered or trading name" className="sm:col-span-2" {...text("legalName")} />
-            <div className="sm:col-span-2">
-              <TextArea label="Business address" rows={3} value={s.legalAddress} onChange={(e) => { touch(); setS({ ...s, legalAddress: e.target.value }); }} />
-            </div>
-            <Field label="Company number" hint="If you’re a limited company." {...text("companyNumber")} />
-            <Field label="VAT number" hint="If you’re VAT registered." {...text("vatNumber")} />
-          </div>
-        </Panel>
-
-        <Panel title="Homepage">
+        <Panel id="homepage" title="Homepage">
           <Field label="Announcement bar" hint="Leave blank to hide it." className="mb-5" {...text("announcement")} />
           <p className="mb-2 text-sm font-semibold">Main photo</p>
           <PhotoPicker max={1} folder="site" images={s.heroImage ? [s.heroImage] : []} onBusy={setBusy} onChange={(update) => { touch(); setS((now) => ({ ...now, heroImage: update(now.heroImage ? [now.heroImage] : [])[0] ?? null })); }} />
           <p className="mt-3 text-sm text-on-surface-variant">Without one, the homepage leads with your newest or featured piece.</p>
         </Panel>
       </div>
-      <div className="sticky bottom-14 z-30 -mx-4 mt-4 border-t border-on-surface bg-background px-4 py-3 sm:bottom-0">
+      </div>
+      <div className="sticky bottom-16 z-30 -mx-4 mt-5 border-t border-on-surface bg-background px-4 py-3 lg:bottom-0 lg:mx-0 lg:px-0">
         {message && (
           <Notice tone={message.tone} className="mb-3">
             {message.text}

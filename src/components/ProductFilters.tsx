@@ -60,7 +60,7 @@ export function ProductFilters({
 
   return (
     <div className="lg:grid lg:grid-cols-[220px_1fr] lg:gap-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 border-y border-outline-variant py-2 lg:col-span-2 lg:mb-8">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3 border-b border-outline-variant pb-2 lg:col-span-2 lg:mb-8">
         <button
           type="button"
           aria-expanded={open}

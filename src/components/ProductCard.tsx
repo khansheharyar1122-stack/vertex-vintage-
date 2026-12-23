@@ -4,7 +4,7 @@ import type { Product } from "@/types";
 import { formatGBP } from "@/lib/format";
 import { effectiveStock, isNewDrop } from "@/lib/stock";
 import { Badge } from "./Badge";
-import { Icon } from "./Icon";
+import { GarmentFlat } from "./GarmentFlat";
 import { QuickAdd } from "./QuickAdd";
 import { WishlistButton } from "./WishlistButton";
 
@@ -14,6 +14,7 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
     <article className="group relative flex flex-col">
       <div className="relative aspect-[4/5] overflow-hidden bg-surface-container">
         {p.images[0] ? (
+          <>
           <Image
             src={p.images[0].url}
             alt=""
@@ -22,9 +23,14 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
             sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
+          {/* Hidden, so never downloaded, on phones and touch screens. */}
+          {p.images[1] && (
+            <Image src={p.images[1].url} alt="" fill sizes="25vw" className="hidden object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 lg:block" />
+          )}
+          </>
         ) : (
-          <span className="flex h-full items-center justify-center text-outline">
-            <Icon name="image" size={32} />
+          <span className="flat flex h-full items-center justify-center p-[14%]">
+            <GarmentFlat category={p.category} className="h-full w-full" />
           </span>
         )}
         <div className="absolute left-2 top-2">

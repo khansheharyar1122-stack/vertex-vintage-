@@ -28,14 +28,14 @@ export default function CategoriesPage() {
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : (
-        <ul className="divide-y divide-outline-variant border-y border-outline-variant">
+        <ul className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface-container-lowest">
           {data.map((c) =>
             editing !== "new" && editing?.slug === c.slug ? (
-              <li key={c.slug} className="py-3">
+              <li key={c.slug} className="p-3">
                 <Editor category={c} onDone={() => { setEditing(null); reload(); }} onCancel={() => setEditing(null)} />
               </li>
             ) : (
-              <li key={c.slug} className="flex items-center justify-between gap-4 py-3">
+              <li key={c.slug} className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6">
                 <span>
                   <span className="font-semibold">{c.title}</span>
                   {!c.active && <span className="text-on-surface-variant"> (off)</span>}

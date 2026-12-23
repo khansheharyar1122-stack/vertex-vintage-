@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/AdminShell";
-import { Loading, PageHead, Panel } from "@/components/admin/ui";
+import { SalesChart, type Bar } from "@/components/admin/SalesChart";
+import { Blank, Loading, PageHead, Panel } from "@/components/admin/ui";
 import { Button } from "@/components/Button";
 import { getReport, type ReportRow } from "@/lib/actions/admin";
 import { formatDate, formatGBP } from "@/lib/format";
@@ -12,6 +13,23 @@ import type { PaymentMethod } from "@/types";
 const ukToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 const daysAgo = (n: number) => new Date(Date.parse(ukToday()) - n * 86_400_000).toISOString().slice(0, 10);
 const sum = (rows: ReportRow[], k: keyof ReportRow) => rows.reduce((n, r) => n + Number(r[k]), 0);
+
+/** Days for a month, weeks for a season, months for a year. Empty ones included. */
+function bucket(rows: ReportRow[], from: string, to: string): Bar[] {
+  const DAY = 86_400_000;
+  const days = (Date.parse(to) - Date.parse(from)) / DAY + 1;
+  const show = (t: number, o: Intl.DateTimeFormatOptions) => new Date(t).toLocaleDateString("en-GB", { timeZone: "UTC", ...o });
+  const name = (date: string) => {
+    if (days > 120) return show(Date.parse(date), { month: "short", year: "numeric" });
+    if (days <= 31) return show(Date.parse(date), { day: "numeric", month: "short" });
+    const start = Date.parse(from) + Math.floor((Date.parse(date) - Date.parse(from)) / DAY / 7) * 7 * DAY;
+    return `Week from ${show(start, { day: "numeric", month: "short" })}`;
+  };
+  const bars = new Map<string, number>();
+  for (let i = 0; i < days; i++) bars.set(name(new Date(Date.parse(from) + i * DAY).toISOString().slice(0, 10)), 0);
+  for (const r of rows) bars.set(name(r.date), (bars.get(name(r.date)) ?? 0) + r.paidPence - r.refundedPence);
+  return Array.from(bars, ([label, pence]) => ({ label, pence }));
+}
 
 export default function ReportsPage() {
   const call = useAdmin();
@@ -70,13 +88,16 @@ export default function ReportsPage() {
       {!rows ? (
         <Loading error={error} reload={load} />
       ) : !rows.length ? (
-        <p className="py-8 text-on-surface-variant">No paid orders in this period.</p>
+        <Blank icon="chart" title="No paid orders in this period">
+          Choose a longer period above, or check back after your next sale.
+        </Blank>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid gap-5">
           <Panel>
             <p className="text-on-surface-variant">Money in, after refunds</p>
             <p className="headline mt-1 text-4xl">{formatGBP(sum(rows, "paidPence") - sum(rows, "refundedPence"))}</p>
-            <dl className="mt-5 grid gap-x-10 sm:grid-cols-2">
+            <SalesChart className="mt-8" bars={bucket(rows, from, to)} />
+            <dl className="mt-8 grid gap-x-10 sm:grid-cols-2">
               {[
                 ["Paid orders", rows.length],
                 ["Pieces paid for", sum(rows, "items")],
@@ -93,7 +114,7 @@ export default function ReportsPage() {
               ))}
             </dl>
           </Panel>
-          <div className="overflow-x-auto" role="region" aria-label="Orders table" tabIndex={0}>
+          <div className="overflow-x-auto rounded border border-outline-variant bg-surface-container-lowest px-4 py-2 sm:px-6" role="region" aria-label="Orders table" tabIndex={0}>
             <table className="w-full min-w-[520px] text-left">
               <caption className="sr-only">Paid orders in this period</caption>
               <thead className="border-b border-on-surface text-sm">

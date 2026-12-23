@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
-import { Check, Loading, PageHead, Panel, Select } from "@/components/admin/ui";
+import { Blank, Check, Loading, PageHead, Panel, Select } from "@/components/admin/ui";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
@@ -93,11 +93,13 @@ export default function CouponsPage() {
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : !data.length ? (
-        <p className="text-on-surface-variant">No codes yet.</p>
+        <Blank icon="ticket" title="No promo codes yet">
+          Give customers a code for money off at checkout. You choose the amount and when it ends.
+        </Blank>
       ) : (
-        <ul className="divide-y divide-outline-variant border-y border-outline-variant">
+        <ul className="divide-y divide-outline-variant rounded border border-outline-variant bg-surface-container-lowest">
           {data.map((c) => (
-            <li key={c.code} className="flex items-center justify-between gap-4 py-3">
+            <li key={c.code} className="flex items-center justify-between gap-4 px-4 py-4 sm:px-6">
               <span>
                 <span className="font-semibold">{c.code}</span>
                 {!c.active && <span className="text-on-surface-variant"> (off)</span>}

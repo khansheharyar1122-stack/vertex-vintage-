@@ -1,9 +1,14 @@
+import { HelpNav } from "./HelpNav";
+import { PageTitle } from "./PageTitle";
+
 export function InfoPage({ title, updated, children }: { title: string; updated?: string; children: React.ReactNode }) {
   return (
-    <div className="wrap pb-20 pt-10 lg:pt-14">
-      <h1 className="headline text-4xl sm:text-5xl lg:text-6xl">{title}</h1>
-      {updated && <p className="mt-3 text-sm text-on-surface-variant">Last updated {updated}</p>}
-      <div className="prose-page mt-8">{children}</div>
+    <div className="wrap pb-20">
+      <PageTitle title={title}>{updated && <p className="text-base">Last updated {updated}</p>}</PageTitle>
+      <div className="grid gap-8 lg:grid-cols-[240px_1fr] lg:gap-16">
+        <HelpNav />
+        <div className="prose-page min-w-0 [&>h2:first-child]:mt-0">{children}</div>
+      </div>
     </div>
   );
 }

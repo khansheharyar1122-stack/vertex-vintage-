@@ -4,6 +4,7 @@ import { parsePounds } from "@/lib/format";
 import { filterProducts, sizesIn, type SortKey } from "@/lib/products";
 import { ButtonLink } from "./Button";
 import { EmptyState } from "./EmptyState";
+import { PageTitle } from "./PageTitle";
 import { ProductGrid } from "./ProductCard";
 import { ProductFilters } from "./ProductFilters";
 
@@ -42,12 +43,11 @@ export function ProductListing({
   );
 
   return (
-    <div className="wrap pb-20 pt-10 lg:pt-14">
-      <h1 className="headline text-4xl sm:text-5xl lg:text-6xl">{title}</h1>
-      {description && <p className="mt-4 max-w-xl text-lg text-on-surface-variant">{description}</p>}
-      <div className="mt-8">
+    <div className="wrap pb-20">
+      <PageTitle title={title}>{description}</PageTitle>
+      <div className={products.length ? "-mt-6 lg:-mt-8" : undefined}>
         {products.length === 0 ? (
-          <EmptyState title="Nothing here right now" action={<ButtonLink href="/">Back to the homepage</ButtonLink>}>
+          <EmptyState title="Nothing here right now" art={basePath.replace("/category/", "")} action={<ButtonLink href="#newsletter">Tell me when it changes</ButtonLink>}>
             New pieces are added as they’re found. Sign up below and we’ll email you when they land.
           </EmptyState>
         ) : (

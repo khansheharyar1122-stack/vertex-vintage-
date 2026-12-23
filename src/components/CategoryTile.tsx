@@ -1,17 +1,40 @@
 import Image from "next/image";
 import Link from "next/link";
+import { GarmentFlat, hasFlat } from "./GarmentFlat";
+import { Icon } from "./Icon";
 
+/** A category with stock links to it. Without, the tile only says what we collect. */
 export function CategoryTile({ slug, title, count, cover }: { slug: string; title: string; count: number; cover: string | null }) {
-  return (
-    <Link href={`/category/${slug}`} className="group block">
-      <div className="relative aspect-square overflow-hidden bg-ink">
-        {cover && (
+  const inner = (
+    <>
+      <div className="relative aspect-[4/5] overflow-hidden bg-surface-container">
+        {cover ? (
           <Image src={cover} alt="" fill sizes="(min-width: 1024px) 33vw, 50vw" className="object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        ) : (
+          <span className="flat flex h-full items-center justify-center p-[12%]">
+            {hasFlat(slug) ? (
+              <GarmentFlat category={slug} className="h-full w-full" />
+            ) : (
+              <Image src="/brand/icon-512.png" alt="" width={512} height={512} className="h-auto w-1/2" />
+            )}
+          </span>
         )}
       </div>
-      <p className="mt-3 flex items-baseline justify-between gap-2 font-semibold">
-        {title} <span className="text-sm font-normal text-on-surface-variant">{count}</span>
-      </p>
+      <div className="flex items-center justify-between gap-2 border-b border-on-surface py-3">
+        <span className="font-display font-semibold leading-tight sm:text-lg">{title}</span>
+        {count > 0 && (
+          <span className="flex items-center gap-2 text-sm text-on-surface-variant">
+            {count} <Icon name="arrow_forward" size={18} className="text-on-surface transition-transform group-hover:translate-x-1" />
+          </span>
+        )}
+      </div>
+    </>
+  );
+  return count > 0 ? (
+    <Link href={`/category/${slug}`} className="group block">
+      {inner}
     </Link>
+  ) : (
+    <div>{inner}</div>
   );
 }

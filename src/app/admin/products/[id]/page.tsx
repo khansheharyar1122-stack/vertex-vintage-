@@ -1,12 +1,15 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/AdminShell";
 import { PhotoPicker } from "@/components/admin/PhotoPicker";
 import { Check, Loading, PageHead, Panel, Select, StockBadge, TextArea } from "@/components/admin/ui";
 import { Button } from "@/components/Button";
+import { GarmentFlat } from "@/components/GarmentFlat";
+import { Icon } from "@/components/Icon";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { deleteProduct, getProduct, listCategories, saveProduct, setStock } from "@/lib/actions/admin";
@@ -168,12 +171,13 @@ export default function ProductEditor() {
       </PageHead>
 
       <form
-        className="flex flex-col gap-4"
+        className="grid gap-5 lg:grid-cols-[1fr_270px]"
         onSubmit={(e) => {
           e.preventDefault();
           save(publication);
         }}
       >
+        <div className="flex min-w-0 flex-col gap-5">
         <Panel title="Photos">
           <PhotoPicker images={form.images} folder={`products/${id}`} onBusy={setUploading} onChange={(update) => { setDirty(true); setForm((f) => ({ ...f, images: update(f.images) })); }} />
           <p className="mt-3 text-sm text-on-surface-variant">Upload your own photos of this exact piece, including every flaw.</p>
@@ -213,8 +217,48 @@ export default function ProductEditor() {
         <Panel>
           <Check label="Feature on the homepage" checked={form.featured} onChange={(e) => set({ featured: e.target.checked })} />
         </Panel>
+        </div>
 
-        <div className="sticky bottom-14 z-30 -mx-4 border-t border-on-surface bg-background px-4 py-3 sm:bottom-0">
+        <aside aria-label="Preview" className="hidden lg:block">
+          <div className="sticky top-10 grid gap-5">
+            <Panel title="On the shop">
+              <div className="flat relative flex aspect-[4/5] items-center justify-center bg-surface-container p-6">
+                {form.images[0] ? (
+                  <Image src={form.images[0].url} alt="" fill sizes="220px" className="object-cover" />
+                ) : (
+                  <GarmentFlat category={form.category} className="h-full w-full" />
+                )}
+              </div>
+              <p className="mt-3 font-semibold leading-snug [overflow-wrap:anywhere]">{form.title || "Title"}</p>
+              <p className="text-sm text-on-surface-variant">
+                {form.sizeLabel || "Size"}, {form.condition}
+              </p>
+              <p className="mt-1 font-semibold">{form.price ? `£${form.price.replace("£", "")}` : "Price"}</p>
+            </Panel>
+            <Panel title="Ready to publish?">
+              <ul className="grid gap-2 text-sm">
+                {[
+                  ["A photo", form.images.length > 0],
+                  ["A title", Boolean(form.title.trim())],
+                  ["A description", Boolean(form.description.trim())],
+                  ["The label size", Boolean(form.sizeLabel.trim())],
+                  ["A price", (parsePounds(form.price) ?? 0) > 0],
+                  ["A measurement", Object.values(form.measurements).some((m) => m?.trim())],
+                ].map(([label, ok]) => (
+                  <li key={String(label)} className="flex items-center gap-2.5">
+                    <span className={ok ? "flex h-5 w-5 items-center justify-center rounded-full bg-accent text-on-accent" : "h-5 w-5 rounded-full border border-outline"}>
+                      {ok && <Icon name="check" size={13} />}
+                    </span>
+                    {label}
+                    <span className="sr-only">{ok ? ", done" : ", missing"}</span>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
+          </div>
+        </aside>
+
+        <div className="sticky bottom-16 z-30 -mx-4 border-t border-on-surface bg-background px-4 py-3 lg:bottom-0 lg:col-span-2 lg:mx-0 lg:px-0">
           {message && (
             <Notice tone={message.tone} className="mb-3">
               {message.text}

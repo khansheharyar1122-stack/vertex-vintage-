@@ -49,6 +49,13 @@ export interface StockedCategory extends Category {
   cover: string | null;
 }
 
+/** Tiles: everything in stock, then the house categories still to open. */
+export function allCategories(categories: Category[], products: Product[]): StockedCategory[] {
+  const stocked = stockedCategories(categories, products);
+  const empty = categories.filter((c) => c.active && CATEGORY_PRESETS.some((p) => p.slug === c.slug) && !stocked.some((s) => s.slug === c.slug));
+  return [...stocked, ...empty.map((c) => ({ ...c, count: 0, cover: null }))];
+}
+
 /** Categories that have something in them right now. */
 export function stockedCategories(categories: Category[], products: Product[]): StockedCategory[] {
   return categories

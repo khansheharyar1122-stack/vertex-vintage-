@@ -382,8 +382,14 @@ export interface Dashboard {
   cashDuePence: number;
   last30: { orders: number; netPence: number };
   recent: Pick<StoredOrder, "id" | "orderNumber" | "status" | "totalPence" | "createdAt">[];
-  setup: { label: string; done: boolean; required: boolean; hint: string }[];
+  /** Money in after refunds for each of the last 30 UK days, oldest first. */
+  daily: { date: string; pence: number }[];
+  setup: { id: SetupId; label: string; done: boolean; required: boolean }[];
 }
+export type SetupId = "business" | "contact" | "delivery" | "products" | "pay" | "emails" | "address" | "cleanup" | "links" | "photo";
+
+/** The UK calendar day of a moment, as 2026-12-31. */
+const ukDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 
 export async function getDashboard(token: string): Promise<Result<Dashboard>> {
   return asAdmin(token, async () => {
@@ -405,8 +411,11 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
     }
 
     const all = orders;
-    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    const paid30 = all.filter((o) => o.createdAt >= since && o.paidPence > 0);
+    // Counted in UK days, so these figures match the Sales page.
+    const today = Date.parse(ukDay(Date.now()));
+    const net = new Map(Array.from({ length: 30 }, (_, i) => [new Date(today - (29 - i) * 86_400_000).toISOString().slice(0, 10), 0]));
+    const paid30 = all.filter((o) => o.paidPence > 0 && net.has(ukDay(o.createdAt)));
+    for (const o of paid30) net.set(ukDay(o.createdAt), net.get(ukDay(o.createdAt))! + o.paidPence - o.refundedPence);
     const count = (...st: OrderStatus[]) => all.filter((o) => st.includes(o.status)).length;
 
     return {
@@ -428,16 +437,18 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
         .filter((o) => o.status !== "expired")
         .slice(0, 5)
         .map(({ id, orderNumber, status, totalPence, createdAt }) => ({ id, orderNumber, status, totalPence, createdAt })),
+      daily: Array.from(net, ([date, pence]) => ({ date, pence })),
       setup: [
-        { label: "Delivery options", required: true, done: s.shippingMethods.some((m) => m.active), hint: "Add at least one in Settings. Checkout is closed until you do." },
-        { label: "A way to pay", required: true, done: isStripeConfigured() || isPayPalConfigured() || s.codEnabled, hint: "Add Stripe or PayPal keys to the hosting environment, or switch on cash on delivery." },
-        { label: "Site address", required: true, done: isSiteUrlReady && Boolean(process.env.NEXT_PUBLIC_SITE_URL), hint: "Set NEXT_PUBLIC_SITE_URL to your https address in the hosting environment, then deploy again. Checkout is closed until you do." },
-        { label: "Daily clean-up secret", required: true, done: Boolean(process.env.CRON_SECRET), hint: "Set CRON_SECRET in the hosting environment. It clears expired orders and retries failed emails." },
-        { label: "Order link secret", required: true, done: isOrderLinkConfigured(), hint: "Set ORDER_LINK_SECRET in the hosting environment." },
-        { label: "Contact email", required: true, done: Boolean(s.contactEmail), hint: "Customers must be able to reach you. Add it in Settings. Checkout is closed until you do." },
-        { label: "Business name and address", required: true, done: Boolean(s.legalName && s.legalAddress), hint: "UK online shops must publish these. Add them in Settings. Checkout is closed until you do." },
-        { label: "Customer emails", required: true, done: isEmailConfigured(), hint: "Set RESEND_API_KEY and EMAIL_FROM to send confirmations. Until then only test payments work." },
-        { label: "Homepage photo", required: false, done: Boolean(s.heroImage), hint: "Add your own photo in Settings." },
+        { id: "business", label: "Business name and address", required: true, done: Boolean(s.legalName && s.legalAddress) },
+        { id: "contact", label: "Contact email", required: true, done: Boolean(s.contactEmail) },
+        { id: "delivery", label: "Delivery options", required: true, done: s.shippingMethods.some((m) => m.active) },
+        { id: "products", label: "Your first product", required: true, done: stock.available + stock.reserved + stock.sold + stock.dispatched + stock.delivered > 0 },
+        { id: "address", label: "Website address", required: true, done: isSiteUrlReady && Boolean(process.env.NEXT_PUBLIC_SITE_URL) },
+        { id: "pay", label: "Card payments", required: true, done: isStripeConfigured() || isPayPalConfigured() || s.codEnabled },
+        { id: "emails", label: "Customer emails", required: true, done: isEmailConfigured() },
+        { id: "cleanup", label: "Daily clean-up", required: true, done: Boolean(process.env.CRON_SECRET) },
+        { id: "links", label: "Private order links", required: true, done: isOrderLinkConfigured() },
+        { id: "photo", label: "Homepage photo", required: false, done: Boolean(s.heroImage) },
       ],
     };
   });
@@ -460,7 +471,6 @@ export async function getReport(token: string, from: string, to: string): Promis
   return asAdmin(token, async () => {
     if (![from, to].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) || from > to)
       throw new InputError("Choose a start date that's before the end date.");
-    const ukDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Europe/London" });
     // Fetch a day either side, then cut on the UK date, so clock changes don't matter.
     const shift = (d: string, days: number) => new Date(Date.parse(d) + days * 86_400_000).toISOString();
     const snap = await db()

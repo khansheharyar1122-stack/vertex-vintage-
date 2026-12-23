@@ -34,7 +34,7 @@ export function WishlistClient() {
   const saved = loaded.filter((p) => ids.includes(p.id));
   if (!saved.length)
     return (
-      <EmptyState title="Nothing saved yet" action={<ButtonLink href="/products">Shop all</ButtonLink>}>
+      <EmptyState title="Nothing saved yet" art="unique-finds" action={<ButtonLink href="/products">Shop all</ButtonLink>}>
         Tap the heart on a piece to keep it here. Saving doesn’t hold it, so someone else can still buy it.
       </EmptyState>
     );
