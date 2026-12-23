@@ -44,14 +44,14 @@ export function Footer({ settings }: { settings: StoreSettings }) {
   return (
     <footer className="bg-ink text-bone">
       <div id="newsletter" className="border-b border-ink-line">
-        <div className="wrap grid gap-8 py-14 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:py-20">
-          <p className="headline text-3xl lg:text-5xl">One of each. Hear about them first.</p>
+        <div className="wrap grid gap-6 py-10 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:py-14">
+          <p className="headline text-[1.75rem] lg:text-4xl">One of each. Hear about them first.</p>
           <NewsletterForm />
         </div>
       </div>
-      <div className="wrap py-14">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_1.6fr]">
-          <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-44 lg:w-52" />
+      <div className="wrap py-10 lg:py-14">
+        <div className="grid grid-cols-1 gap-9 lg:grid-cols-[1fr_1.6fr]">
+          <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-36 lg:w-44" />
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {COLUMNS.map((col) => (
               <nav key={col.title} aria-label={col.title}>
@@ -59,7 +59,7 @@ export function Footer({ settings }: { settings: StoreSettings }) {
                 <ul>
                   {col.links.map((l) => (
                     <li key={l.href}>
-                      <Link href={l.href} className="block py-1.5 text-bone-muted hover:text-bone">
+                      <Link href={l.href} className="block py-1.5 text-[15px] text-bone-muted hover:text-bone">
                         {l.label}
                       </Link>
                     </li>

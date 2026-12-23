@@ -22,7 +22,7 @@ const SECONDARY = [
 ];
 
 const iconLink =
-  "flex h-11 w-11 items-center justify-center text-bone transition-colors hover:text-accent-light";
+  "h-11 w-11 items-center justify-center text-bone transition-colors hover:text-accent-light";
 
 export function Header({ announcement, announcementHref, sale }: { announcement: string; announcementHref?: string; /** Adds "Sale" to the menu. */ sale?: boolean }) {
   const nav = sale ? [...NAV.slice(0, 3), { href: "/sale", label: "Sale" }, NAV[3]] : NAV;
@@ -78,16 +78,33 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
         </p>
       )}
 
-      <div className="wrap flex h-16 items-center justify-between gap-3 lg:h-[72px]">
-        <Link href="/" className="flex items-center gap-3" aria-label="Vertex Vintage home">
-          <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-9 w-auto lg:h-10" />
+      {/* On a phone the logo sits in the middle, with the menu to its left. */}
+      <div className="wrap grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-2 lg:flex lg:h-[72px] lg:justify-between">
+        <div className="-ml-2.5 flex lg:hidden">
+          <button
+            ref={menuButton}
+            type="button"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            onClick={() => setMenuOpen((v) => !v)}
+            className={clsx(iconLink, "flex")}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} />
+          </button>
+          <Link href="/search" aria-label="Search" className={clsx(iconLink, "flex")}>
+            <Icon name="search" />
+          </Link>
+        </div>
+        <Link href="/" className="flex items-center gap-2 lg:gap-3" aria-label="Vertex Vintage home">
+          <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-[30px] w-auto lg:h-10" />
           <Image
             src="/brand/wordmark.png"
             alt=""
             width={732}
             height={150}
             priority
-            className="hidden h-7 w-auto min-[400px]:block lg:h-8"
+            className="hidden h-[22px] w-auto min-[360px]:block lg:h-8"
           />
         </Link>
 
@@ -107,21 +124,21 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
           ))}
         </nav>
 
-        <div className="-mr-2.5 flex items-center">
-          <Link href="/search" aria-label="Search" className={iconLink}>
+        <div className="-mr-2.5 flex items-center justify-end">
+          <Link href="/search" aria-label="Search" className={clsx(iconLink, "hidden lg:flex")}>
             <Icon name="search" />
           </Link>
           <Link href="/account" aria-label="Account" className={clsx(iconLink, "hidden sm:flex")}>
             <Icon name="person" />
           </Link>
-          <Link href="/wishlist" aria-label="Wishlist" className={clsx(iconLink, "hidden sm:flex")}>
+          <Link href="/wishlist" aria-label="Wishlist" className={clsx(iconLink, "flex")}>
             <Icon name="favorite" />
           </Link>
           <button
             type="button"
             onClick={openBag}
             aria-label={`Shopping bag, ${shown} ${shown === 1 ? "item" : "items"}`}
-            className={clsx(iconLink, "relative")}
+            className={clsx(iconLink, "relative flex")}
           >
             <Icon name="shopping_bag" />
             {shown > 0 && (
@@ -129,17 +146,6 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
                 {shown}
               </span>
             )}
-          </button>
-          <button
-            ref={menuButton}
-            type="button"
-            aria-label={menuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={menuOpen}
-            aria-controls="mobile-menu"
-            onClick={() => setMenuOpen((v) => !v)}
-            className={clsx(iconLink, "lg:hidden")}
-          >
-            <Icon name={menuOpen ? "close" : "menu"} />
           </button>
         </div>
       </div>
@@ -151,8 +157,9 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
           className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-ink-line bg-ink px-margin-mobile pb-8 pt-2 lg:hidden"
         >
           {nav.map((l) => (
-            <Link key={l.href} href={l.href} className="headline block border-b border-ink-line py-4 text-2xl">
+            <Link key={l.href} href={l.href} className="headline flex items-center justify-between border-b border-ink-line py-4 text-2xl">
               {l.label}
+              <Icon name="arrow_forward" size={20} className="text-bone-muted" />
             </Link>
           ))}
           <div className="mt-4 flex flex-wrap gap-x-6">

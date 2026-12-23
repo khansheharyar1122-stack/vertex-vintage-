@@ -14,7 +14,7 @@ export default function NotFound() {
         </Link>
       </div>
       <div className="wrap flex w-full flex-1 flex-col items-start justify-center gap-5 pb-24">
-        <h1 className="headline text-4xl sm:text-6xl">That page isn’t here</h1>
+        <h1 className="headline text-[2rem] sm:text-5xl">That page isn’t here</h1>
         <p className="max-w-md text-lg text-bone-muted">
           The link may be old, or the piece may have been taken down.
         </p>

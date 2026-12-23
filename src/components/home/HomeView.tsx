@@ -32,7 +32,7 @@ const TONES = {
   olive: "bg-accent text-on-accent",
 };
 const quiet = (tone: HomeSection["tone"]) => (tone === "light" ? "text-on-surface-variant" : tone === "dark" ? "text-bone-muted" : "text-on-accent");
-const h2 = "headline text-4xl sm:text-5xl lg:text-6xl";
+const h2 = "headline text-[1.75rem] sm:text-4xl lg:text-[2.75rem]";
 
 /** 1 for a few short words, up to 3 for a long line. One long word also needs smaller type to fit a phone. */
 const lengthOf = (title: string) => {
@@ -47,16 +47,16 @@ export function HomeView(data: HomeData) {
   const photo = data.settings.heroImage;
   // A long headline is set smaller, so whatever the owner writes still fits.
   const size = {
-    1: "text-[clamp(3rem,14.5vw,6rem)] lg:text-[clamp(5rem,8.4vw,7.75rem)]",
-    2: "text-[clamp(2.4rem,11vw,5rem)] lg:text-[clamp(3.5rem,5.4vw,6rem)]",
-    3: "text-[clamp(1.9rem,8.5vw,4rem)] lg:text-[clamp(2.75rem,4.2vw,4.75rem)]",
+    1: "text-[clamp(2.25rem,10.5vw,3.75rem)] lg:text-[clamp(3.1rem,5.1vw,4.6rem)]",
+    2: "text-[clamp(2rem,9vw,3.25rem)] lg:text-[clamp(3rem,4.6vw,4.25rem)]",
+    3: "text-[clamp(1.75rem,7.5vw,2.75rem)] lg:text-[clamp(2.5rem,3.6vw,3.5rem)]",
   }[lengthOf(home.title)];
   const intro = (
     <>
-      <h1 className={clsx("headline text-balance !leading-[0.95] !tracking-[-0.035em]", size)}>{home.title}</h1>
-      {home.text && <p className={clsx("mt-6 max-w-md text-lg leading-snug lg:max-w-sm xl:mt-8 xl:max-w-md xl:text-xl xl:leading-snug", photo ? "text-bone" : "text-bone-muted")}>{home.text}</p>}
+      <h1 className={clsx("headline text-balance !leading-[1.04]", size)}>{home.title}</h1>
+      {home.text && <p className={clsx("mt-4 max-w-sm text-base leading-relaxed lg:mt-6 lg:text-lg lg:leading-relaxed", photo ? "text-bone" : "text-bone-muted")}>{home.text}</p>}
       {home.button && (
-        <ButtonLink href={home.href || "/products"} variant="inverse" size="lg" className="mt-7">
+        <ButtonLink href={home.href || "/products"} variant="inverse" size="lg" className="mt-6">
           {home.button}
         </ButtonLink>
       )}
@@ -75,8 +75,8 @@ export function HomeView(data: HomeData) {
         ) : (
           <>
             <div className="wrap relative grid lg:min-h-[min(33vw,520px)] lg:grid-cols-[1fr_1fr] lg:items-center">
-              <Monogram className="-mx-1 lg:absolute lg:right-6 lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(51.5vw,790px)] lg:-translate-y-1/2" />
-              <div className="relative mt-3 lg:mt-0 lg:pb-6 lg:pt-8">{intro}</div>
+              <Monogram className="mx-auto mt-2 w-[min(62vw,300px)] lg:absolute lg:right-6 lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(51.5vw,790px)] lg:-translate-y-1/2" />
+              <div className="relative mt-5 flex flex-col items-center text-center lg:mt-0 lg:items-start lg:pb-6 lg:pt-8 lg:text-left">{intro}</div>
             </div>
             <div className="mt-8 lg:mt-5">
               <Rail pieces={rail} />
@@ -123,7 +123,7 @@ function Head({ s, href, label }: { s: HomeSection; href?: string | null; label?
     <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-4 lg:mb-12">
       <div className="max-w-4xl">
         <h2 className={h2}>{s.title}</h2>
-        {s.text && <p className={clsx("mt-4 max-w-xl text-lg", quiet(s.tone))}>{s.text}</p>}
+        {s.text && <p className={clsx("mt-4 max-w-xl text-base lg:text-lg", quiet(s.tone))}>{s.text}</p>}
       </div>
       {href && (
         <Link href={href} className="flex min-h-11 items-center gap-2 whitespace-nowrap font-semibold hover:underline">
@@ -147,9 +147,9 @@ function Facts() {
       <ul className="wrap grid grid-cols-2 lg:grid-cols-4">
         {FACTS.map((f) => (
           <li key={f.title} className="border-outline-variant py-7 max-lg:odd:border-r max-lg:odd:pr-4 max-lg:even:pl-4 max-lg:[&:nth-child(n+3)]:border-t lg:border-r lg:px-7 lg:py-9 lg:first:pl-0 lg:last:border-0 lg:last:pr-0">
-            <h2 className="font-display text-lg font-bold leading-tight lg:text-[1.375rem]">{f.title}</h2>
-            <p className="mt-2 text-[15px] text-on-surface-variant lg:text-base">{f.text}</p>
-            <Link href={f.href} className="text-link mt-2 inline-block py-1.5 text-[15px]">
+            <h2 className="font-semibold leading-tight lg:text-lg">{f.title}</h2>
+            <p className="mt-1.5 text-sm text-on-surface-variant lg:text-[15px]">{f.text}</p>
+            <Link href={f.href} className="text-link mt-1 inline-block py-1.5 text-sm">
               {f.link}
             </Link>
           </li>
@@ -170,7 +170,7 @@ function Pieces({ s, products }: { s: HomeSection; products: Product[] }) {
         <div className="wrap grid lg:grid-cols-[1.3fr_1fr]">
           <div className="flex flex-col items-start justify-center py-14 lg:py-24">
             <h2 className={h2}>The first drop is on its way</h2>
-            <p className="mt-5 max-w-md text-lg">
+            <p className="mt-5 max-w-md text-base lg:text-lg">
               There’ll be one of each piece, so it pays to be early. Leave your email and we’ll tell you when they land.
             </p>
             <ButtonLink href="#newsletter" variant="inverse" size="lg" className="mt-7">
@@ -186,7 +186,7 @@ function Pieces({ s, products }: { s: HomeSection; products: Product[] }) {
 
   const href = seeAllHref(s);
   return (
-    <section className={clsx("overflow-hidden py-16 lg:py-24", TONES[s.tone])}>
+    <section className={clsx("overflow-hidden py-12 lg:py-20", TONES[s.tone])}>
       <div className="wrap">
         <Head s={s} href={href} label={s.source === "new" ? `See all ${products.length}` : "See all"} />
       </div>
@@ -222,8 +222,8 @@ function Offer({ s }: { s: HomeSection }) {
     <section className={clsx(s.tone === "light" && "border-b border-outline-variant", TONES[s.tone])}>
       <div className={clsx("grid", s.image && "lg:grid-cols-2")}>
         <div className={clsx("flex flex-col items-start justify-center py-14 lg:py-20", s.image ? "px-margin-mobile lg:pl-[max(3rem,calc((100vw-1440px)/2+3rem))] lg:pr-12" : "wrap w-full")}>
-          <h2 className={clsx("headline max-w-5xl", { 1: "text-[clamp(3rem,15vw,5.5rem)]", 2: "text-[clamp(2.4rem,12vw,5rem)]", 3: "text-[clamp(1.9rem,8.5vw,4rem)]" }[lengthOf(s.title)], s.image || s.title.length > 24 ? "lg:text-6xl" : "lg:text-8xl")}>{s.title}</h2>
-          {s.text && <p className={clsx("mt-5 max-w-xl whitespace-pre-line text-lg", quiet(s.tone))}>{s.text}</p>}
+          <h2 className={clsx("headline max-w-5xl", { 1: "text-[clamp(2.25rem,10.5vw,3.5rem)]", 2: "text-[clamp(2rem,9vw,3.25rem)]", 3: "text-[clamp(1.75rem,7.5vw,2.75rem)]" }[lengthOf(s.title)], s.image || s.title.length > 24 ? "lg:text-5xl" : "lg:text-7xl")}>{s.title}</h2>
+          {s.text && <p className={clsx("mt-5 max-w-xl whitespace-pre-line text-base lg:text-lg", quiet(s.tone))}>{s.text}</p>}
           <div className="mt-8 flex flex-wrap items-center gap-3">
             {s.button && (
               <ButtonLink href={s.href || "/products"} variant={s.tone === "light" ? "primary" : "inverse"} size="lg">
@@ -253,7 +253,7 @@ function Types({ s, categories, products }: { s: HomeSection } & HomeData) {
   // Two wide tiles over rows of four, when there are enough to fill them.
   const wide = types.length % 4 === 2;
   return (
-    <section className={clsx("py-16 lg:py-24", TONES[s.tone])}>
+    <section className={clsx("py-12 lg:py-20", TONES[s.tone])}>
       <div className="wrap">
         <Head s={types.some((c) => c.count) ? s : { ...s, title: "What we collect", text: "Each one opens when its first piece lands." }} />
         <ul className={clsx("grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:gap-y-10", wide || types.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
@@ -285,17 +285,17 @@ function Spotlight({ s, products }: { s: HomeSection; products: Product[] }) {
           )}
         </Link>
         <div className="flex flex-col justify-center px-margin-mobile py-12 lg:py-20 lg:pl-16 lg:pr-[max(3rem,calc((100vw-1440px)/2+3rem))]">
-          {s.title && <p className={clsx("text-lg", quiet(s.tone))}>{s.title}</p>}
-          <h2 className="headline mt-3 text-4xl lg:text-5xl">{p.title}</h2>
-          <p className={clsx("mt-5 line-clamp-4 max-w-lg text-lg", quiet(s.tone))}>{s.text || p.description}</p>
+          {s.title && <p className={clsx("text-base lg:text-lg", quiet(s.tone))}>{s.title}</p>}
+          <h2 className="headline mt-3 text-[1.75rem] lg:text-[2.75rem]">{p.title}</h2>
+          <p className={clsx("mt-5 line-clamp-4 max-w-lg text-base lg:text-lg", quiet(s.tone))}>{s.text || p.description}</p>
           {sizes.length > 0 && (
             <dl className="mt-9 grid max-w-lg grid-cols-2">
               {sizes.map((k) => (
                 <div key={k} className="flex flex-col-reverse border-t border-[color:color-mix(in_srgb,currentColor_30%,transparent)] py-4">
                   <dt className={quiet(s.tone)}>{MEASUREMENT_LABELS[k]}</dt>
-                  <dd className="font-display text-3xl font-bold tabular-nums [font-stretch:125%] lg:text-4xl">
+                  <dd className="headline text-[1.75rem] tabular-nums lg:text-3xl">
                     {p.measurements[k]}
-                    <span className="ml-1 text-lg font-medium">cm</span>
+                    <span className="ml-1 font-body text-base font-normal tracking-normal">cm</span>
                   </dd>
                 </div>
               ))}
@@ -320,14 +320,14 @@ function Brands({ s, products }: { s: HomeSection; products: Product[] }) {
   const brands = brandsIn(products).slice(0, 14);
   if (brands.length < 3) return null;
   return (
-    <section className={clsx("py-16 lg:py-24", TONES[s.tone])}>
+    <section className={clsx("py-12 lg:py-20", TONES[s.tone])}>
       <div className="wrap">
         <Head s={s} />
         <ul className="border-t border-[color:color-mix(in_srgb,currentColor_30%,transparent)] lg:columns-2 lg:gap-12">
           {brands.map((b) => (
             <li key={b.name} className="break-inside-avoid border-b border-[color:color-mix(in_srgb,currentColor_30%,transparent)]">
               <Link href={`/search?q=${encodeURIComponent(b.name)}`} className="group flex min-h-16 items-center justify-between gap-6 py-3 lg:py-4">
-                <span className="headline text-2xl transition-transform duration-300 group-hover:translate-x-3 lg:text-4xl">{b.name}</span>
+                <span className="headline text-xl transition-transform duration-300 group-hover:translate-x-3 lg:text-[1.75rem]">{b.name}</span>
                 <span className={clsx("flex items-center gap-3 whitespace-nowrap", quiet(s.tone))}>
                   {b.count} {b.count === 1 ? "piece" : "pieces"} <Icon name="arrow_forward" size={20} />
                 </span>
@@ -348,7 +348,7 @@ function Fit({ s }: { s: HomeSection }) {
         <div aria-hidden="true" className="grid gap-7 overflow-hidden lg:gap-9">
           {["62%", "92%", "125%"].map((w) => (
             <div key={w} className="w-max">
-              <span className="-ml-[0.05em] block font-display text-[5.5rem] font-extrabold leading-[0.85] tracking-[-0.03em] sm:text-9xl lg:text-[8rem]" style={{ fontStretch: w }}>
+              <span className="-ml-[0.05em] block font-widths text-[4rem] font-extrabold leading-[0.85] tracking-[-0.03em] sm:text-8xl lg:text-[6.5rem]" style={{ fontStretch: w }}>
                 Large
               </span>
               <span className={clsx("mt-4 flex h-3 items-center border-x-2 border-current", s.tone === "light" ? "text-accent" : "text-accent-light")}>
@@ -359,10 +359,10 @@ function Fit({ s }: { s: HomeSection }) {
         </div>
         <div>
           <h2 className={h2}>{s.title}</h2>
-          <p className={clsx("mt-6 max-w-lg text-lg", quiet(s.tone))}>{s.text}</p>
+          <p className={clsx("mt-6 max-w-lg text-base lg:text-lg", quiet(s.tone))}>{s.text}</p>
           <ol className="mt-8 max-w-lg">
             {["Lay something you already like flat.", "Measure it pit to pit, then top to hem.", "Compare it with the numbers on the page."].map((t, i) => (
-              <li key={t} className="flex items-baseline gap-5 border-t border-[color:color-mix(in_srgb,currentColor_30%,transparent)] py-4 text-lg last:border-b">
+              <li key={t} className="flex items-baseline gap-5 border-t border-[color:color-mix(in_srgb,currentColor_30%,transparent)] py-4 text-base lg:text-lg last:border-b">
                 <span className={clsx("font-display font-bold tabular-nums", s.tone === "light" ? "text-accent" : "text-accent-light")}>{i + 1}</span>
                 {t}
               </li>
@@ -386,7 +386,7 @@ function Story({ s }: { s: HomeSection }) {
         )}
         <div className={clsx("flex flex-col items-start justify-center py-14 lg:py-24", s.image ? "px-margin-mobile lg:pl-[max(3rem,calc((100vw-1440px)/2+3rem))] lg:pr-16" : "wrap w-full")}>
           <h2 className={clsx(h2, "max-w-5xl")}>{s.title}</h2>
-          {s.text && <p className={clsx("mt-6 max-w-xl whitespace-pre-line text-lg", quiet(s.tone))}>{s.text}</p>}
+          {s.text && <p className={clsx("mt-6 max-w-xl whitespace-pre-line text-base lg:text-lg", quiet(s.tone))}>{s.text}</p>}
           {s.button && (
             <ButtonLink href={s.href || "/about"} variant={s.tone === "light" ? "secondary" : "inverse"} size="lg" className="mt-8">
               {s.button}
@@ -403,11 +403,11 @@ function Reviews({ s, reviews }: { s: HomeSection; reviews: PublicReview[] }) {
   const { count, average } = summarise(reviews);
   // Always the latest three, whatever they say. Choosing the best would mislead.
   return (
-    <section className={clsx("py-16 lg:py-24", TONES.light)}>
+    <section className={clsx("py-12 lg:py-20", TONES.light)}>
       <div className="wrap grid gap-10 lg:grid-cols-[minmax(260px,1fr)_3fr] lg:gap-14">
         <div>
-          <h2 className="headline text-4xl lg:text-5xl">{s.title}</h2>
-          <p className="mt-6 font-display text-6xl font-bold tabular-nums [font-stretch:125%]">{average}</p>
+          <h2 className="headline text-[1.75rem] lg:text-4xl">{s.title}</h2>
+          <p className="mt-6 headline text-5xl tabular-nums">{average}</p>
           <p className="mt-2 text-accent">
             <Stars rating={average} size={22} />
           </p>
@@ -432,7 +432,7 @@ function Reviews({ s, reviews }: { s: HomeSection; reviews: PublicReview[] }) {
 
 function Grades({ s }: { s: HomeSection }) {
   return (
-    <section className={clsx("py-16 lg:py-24", TONES.light)}>
+    <section className={clsx("py-12 lg:py-20", TONES.light)}>
       <div className="wrap">
         <h2 className={clsx(h2, "max-w-4xl")}>
           {/* Each sentence keeps to its own line where it fits. */}
@@ -451,7 +451,7 @@ function Grades({ s }: { s: HomeSection }) {
                   <span key={n} className={n < 3 - i ? "h-2 w-9 bg-accent" : "h-2 w-9 bg-surface-container-high"} />
                 ))}
               </span>
-              <dt className="font-display text-2xl font-bold">{c.label}</dt>
+              <dt className="font-display text-xl font-semibold">{c.label}</dt>
               <dd className="mt-2 max-w-xs text-on-surface-variant">{c.meaning}</dd>
             </div>
           ))}

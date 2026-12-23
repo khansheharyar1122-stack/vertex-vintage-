@@ -23,7 +23,7 @@ const variants: Record<Variant, string> = {
 const sizes: Record<Size, string> = {
   sm: "text-sm px-3.5 py-2 min-h-10",
   md: "text-sm px-5 py-2.5 min-h-11",
-  lg: "text-base px-6 py-3.5 min-h-12",
+  lg: "text-[15px] px-6 py-3 min-h-12",
 };
 
 const styles = ({ variant = "primary", size = "md", fullWidth, className }: Style) =>

@@ -69,7 +69,7 @@ export function BagDrawer() {
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between border-b border-outline-variant py-3 pl-5 pr-3">
-          <h2 id="bag-title" className="font-display text-lg font-bold">
+          <h2 id="bag-title" className="font-display text-lg font-semibold">
             Your bag{lines.length > 0 && ` (${lines.length})`}
           </h2>
           <button type="button" onClick={close} aria-label="Close bag" className="flex h-11 w-11 items-center justify-center">
@@ -132,7 +132,7 @@ export function BagDrawer() {
           <div className="border-t border-on-surface px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
             <div className="flex items-baseline justify-between">
               <span>Subtotal</span>
-              <span className="font-display text-xl font-bold">{formatGBP(bagTotal(buyable))}</span>
+              <span className="font-display text-xl font-semibold">{formatGBP(bagTotal(buyable))}</span>
             </div>
             <p className="mb-4 mt-1 text-sm text-on-surface-variant">
               Every piece is one of one. It’s held for you once you start paying.

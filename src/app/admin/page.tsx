@@ -80,7 +80,7 @@ export default function AdminHome() {
                   <li key={j.href} className="border-b border-outline-variant last:border-0">
                     <Link href={j.href} className="flex min-h-12 items-center justify-between gap-4 hover:underline">
                       {j.label}
-                      <span className="font-display text-lg font-bold tabular-nums">{j.value}</span>
+                      <span className="font-display text-lg font-semibold tabular-nums">{j.value}</span>
                     </Link>
                   </li>
                 ))}
@@ -140,7 +140,7 @@ function Stat({ href, label, value, note, strong }: { href: string; label: strin
   return (
     <Link href={href} className={clsx("flex flex-col rounded border p-4 transition-colors lg:p-5", strong ? "border-accent bg-accent text-on-accent" : "border-outline-variant bg-surface-container-lowest hover:border-on-surface")}>
       <span className="text-sm">{label}</span>
-      <span className="mt-3 font-display text-3xl font-bold tabular-nums lg:text-4xl">{value}</span>
+      <span className="mt-3 font-display text-2xl font-semibold tabular-nums lg:text-3xl">{value}</span>
       <span className={clsx("mt-1 text-sm", !strong && "text-on-surface-variant")}>{note}</span>
     </Link>
   );

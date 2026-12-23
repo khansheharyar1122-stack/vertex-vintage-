@@ -37,7 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </EmptyState>
         ) : all.length > 0 ? (
           <>
-            <h2 className="mb-6 font-display text-xl font-bold">Latest pieces</h2>
+            <h2 className="mb-6 font-display text-xl font-semibold">Latest pieces</h2>
             <ProductGrid products={all.slice(0, 4)} />
           </>
         ) : (

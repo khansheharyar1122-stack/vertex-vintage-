@@ -169,7 +169,7 @@ function Editor({ data }: { data: HomeEditor }) {
         </Panel>
 
         <section aria-labelledby="sections">
-          <h2 id="sections" className="font-display text-xl font-bold">
+          <h2 id="sections" className="font-display text-xl font-semibold">
             Sections, top to bottom
           </h2>
           <p className="mb-4 mt-1 text-on-surface-variant">Use the arrows to move one. Untick it to hide it.</p>

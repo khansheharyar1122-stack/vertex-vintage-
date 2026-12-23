@@ -15,12 +15,12 @@ export function EmptyState({
   return (
     <div className="grid items-center gap-2 bg-surface-container-low sm:grid-cols-[1.2fr_1fr]">
       <div className="flex flex-col items-start gap-3 p-6 sm:p-10 lg:p-14">
-        <p className="headline text-2xl lg:text-4xl">{title}</p>
-        {children && <div className="max-w-md text-on-surface-variant lg:text-lg">{children}</div>}
+        <p className="headline text-2xl lg:text-[2rem]">{title}</p>
+        {children && <div className="max-w-md text-on-surface-variant">{children}</div>}
         {action && <div className="mt-3 flex flex-wrap gap-3">{action}</div>}
       </div>
       <div className="flat flex justify-center px-10 pb-8 sm:py-10">
-        <GarmentFlat category={hasFlat(art) ? art : "jackets"} className="h-52 w-auto sm:h-72 lg:h-80" />
+        <GarmentFlat category={hasFlat(art) ? art : "jackets"} className="h-40 w-auto sm:h-60 lg:h-72" />
       </div>
     </div>
   );

@@ -64,7 +64,7 @@ export function Consent() {
           aria-label="Cookie choices"
           className="fixed inset-x-0 bottom-0 z-50 border-t border-on-surface bg-bone p-5 sm:bottom-4 sm:left-4 sm:right-auto sm:max-w-md sm:border"
         >
-          <p className="font-display text-lg font-bold">Cookies</p>
+          <p className="font-display text-lg font-semibold">Cookies</p>
           <p className="mt-1 text-sm">
             We’d like to use cookies to see how the shop is used
             {wantsMarketing ? " and to measure our ads" : ""}. The shop works the same if you say no.{" "}

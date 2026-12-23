@@ -55,7 +55,7 @@ export function Panel({ id, title, note, action, children, className }: { id?: s
       {title && (
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-display text-lg font-bold">{title}</h2>
+            <h2 className="font-display text-lg font-semibold">{title}</h2>
             {note && <p className="mt-1 max-w-xl text-sm text-on-surface-variant">{note}</p>}
           </div>
           {action}
@@ -172,7 +172,7 @@ export function Blank({ icon, title, children, action }: { icon: IconName; title
   return (
     <div className="flex flex-col items-center rounded border border-dashed border-outline bg-surface-container-lowest px-6 py-14 text-center">
       <Icon name={icon} size={36} className="text-accent" />
-      <p className="mt-4 font-display text-xl font-bold">{title}</p>
+      <p className="mt-4 font-display text-xl font-semibold">{title}</p>
       {children && <div className="mt-2 max-w-md text-on-surface-variant">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>

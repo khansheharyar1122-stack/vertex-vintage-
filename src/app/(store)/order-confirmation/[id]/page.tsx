@@ -35,7 +35,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   if (!order)
     return (
       <div className="wrap py-16">
-        <h1 className="headline mb-8 text-4xl">We can’t show that order</h1>
+        <h1 className="headline mb-8 text-[2rem]">We can’t show that order</h1>
         <EmptyState title="Use the link in your email" action={<ButtonLink href="/account">Go to your account</ButtonLink>}>
           To keep orders private, they only open from the link in your confirmation email or from the account
           you ordered with.
@@ -91,7 +91,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         totalPence={order.totalPence}
         items={order.items}
       />
-      <h1 className="headline text-4xl sm:text-5xl">{heading}</h1>
+      <h1 className="headline text-[2rem] sm:text-[2.75rem]">{heading}</h1>
       <p className="mt-4 text-lg text-on-surface-variant">
         Order {order.orderNumber}, {formatDate(order.createdAt)}
       </p>
@@ -131,7 +131,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
       {reviewable && review !== undefined && (
         <section id="review" className="mt-12 grid scroll-mt-28 gap-8 bg-surface-container-lowest p-5 sm:p-8 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-12">
           <div>
-            <h2 className="headline text-3xl lg:text-5xl">{review ? "Your review" : "How did we do?"}</h2>
+            <h2 className="headline text-[1.75rem] lg:text-4xl">{review ? "Your review" : "How did we do?"}</h2>
             <p className="mt-4 max-w-sm text-on-surface-variant">
               {review
                 ? review.status === "shown"

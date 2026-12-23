@@ -48,15 +48,21 @@
 }
 
 @layer components {
-  /* Archivo at its widest cut: the storefront's headline voice. */
+  /* Bodoni, after the lettering in the logo: the shop's headline voice. */
   .headline {
-    font-family: theme("fontFamily.display");
-    font-stretch: 125%;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 1.02;
+    font-family: theme("fontFamily.headline");
+    /* A sturdier cut than Bodoni's default at these sizes, so thin strokes hold on a phone. */
+    font-variation-settings: "opsz" 20;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
     /* Long words break instead of running off the page when text is enlarged. */
     overflow-wrap: anywhere;
+  }
+  @media (min-width: 1024px) {
+    .headline {
+      font-variation-settings: "opsz" 32;
+    }
   }
   /* Tones for the garment drawings, on light and on black. */
   .flat {

@@ -23,7 +23,7 @@ export default async function ReviewsPage() {
       {count ? (
         <>
           <div className="-mt-4 mb-12 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <p className="font-display text-7xl font-bold tabular-nums [font-stretch:125%]">{average}</p>
+            <p className="headline text-6xl tabular-nums">{average}</p>
             <div>
               <p className="text-accent">
                 <Stars rating={average} size={26} />

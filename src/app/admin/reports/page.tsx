@@ -95,7 +95,7 @@ export default function ReportsPage() {
         <div className="grid gap-5">
           <Panel>
             <p className="text-on-surface-variant">Money in, after refunds</p>
-            <p className="headline mt-1 text-4xl">{formatGBP(sum(rows, "paidPence") - sum(rows, "refundedPence"))}</p>
+            <p className="mt-1 font-display text-3xl font-semibold tabular-nums">{formatGBP(sum(rows, "paidPence") - sum(rows, "refundedPence"))}</p>
             <SalesChart className="mt-8" bars={bucket(rows, from, to)} />
             <dl className="mt-8 grid gap-x-10 sm:grid-cols-2">
               {[

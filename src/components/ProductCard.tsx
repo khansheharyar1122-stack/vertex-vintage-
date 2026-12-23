@@ -53,7 +53,7 @@ export function ProductCard({ product: p, priority, lead }: { product: Product; 
       />
       <div className={clsx("flex items-start justify-between gap-2 pt-3", !lead && "flex-1")}>
         <div className="min-w-0">
-          <h3 className={clsx("line-clamp-3 font-semibold leading-snug", lead ? "font-display text-xl lg:text-2xl" : "text-[15px]")}>
+          <h3 className={clsx("line-clamp-2 font-medium leading-snug", lead ? "text-base lg:text-lg" : "text-[15px]")}>
             {/* Stretches over the card so the photo is part of the same link. */}
             <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0">
               {p.title}
@@ -62,7 +62,7 @@ export function ProductCard({ product: p, priority, lead }: { product: Product; 
           <p className="mt-0.5 text-sm opacity-80">
             {p.sizeLabel}, {p.condition}
           </p>
-          <p className={clsx("mt-1 font-semibold", lead ? "text-lg" : "text-[15px]")}>
+          <p className={clsx("mt-1 font-semibold", lead ? "text-base" : "text-[15px]")}>
             <Price product={p} />
           </p>
         </div>

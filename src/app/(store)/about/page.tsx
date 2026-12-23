@@ -27,24 +27,24 @@ export default function AboutPage() {
   return (
     <>
       <section className="bg-ink text-bone">
-        <div className="wrap grid items-center gap-8 py-14 lg:grid-cols-[1.3fr_1fr] lg:py-20">
+        <div className="wrap grid items-center gap-8 py-10 lg:grid-cols-[1.3fr_1fr] lg:py-20">
           <div>
-            <h1 className="headline text-[clamp(2.4rem,9.5vw,4rem)] lg:text-[clamp(3.5rem,5.6vw,5.5rem)]">What you wear is yours alone.</h1>
-            <p className="mt-6 max-w-xl text-lg text-bone-muted">
+            <h1 className="headline text-[2.25rem] sm:text-5xl lg:text-[4rem]">What you wear is yours alone.</h1>
+            <p className="mt-5 max-w-lg lg:text-lg text-bone-muted">
               Vertex Vintage is an online shop for vintage streetwear, delivering across the UK. We don’t restock.
               Each piece is the only one we have.
             </p>
           </div>
           <div className="flat flex justify-center">
-            <GarmentFlat category="sportswear" className="h-72 w-auto lg:h-[440px]" />
+            <GarmentFlat category="sportswear" className="h-56 w-auto lg:h-[420px]" />
           </div>
         </div>
       </section>
-      <section className="wrap py-16 lg:py-24">
+      <section className="wrap py-12 lg:py-20">
         <div className="grid gap-10 md:grid-cols-3 lg:gap-14">
           {POINTS.map((p) => (
             <div key={p.title} className="border-t border-on-surface pt-5">
-              <h2 className="font-display text-2xl font-bold">{p.title}</h2>
+              <h2 className="font-display text-xl font-semibold">{p.title}</h2>
               <p className="mt-3 text-on-surface-variant">{p.text}</p>
             </div>
           ))}

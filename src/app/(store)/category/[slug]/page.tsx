@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProductListing, type ListingParams } from "@/components/ProductListing";
-import { getCategories } from "@/lib/categories";
+import { getCategories, stockedCategories } from "@/lib/categories";
 import { getShopProducts } from "@/lib/products";
 
 const find = async (slug: string) =>
@@ -29,11 +29,13 @@ export default async function CategoryPage({
 }) {
   const category = await find((await params).slug);
   if (!category) notFound();
+  const [products, categories] = await Promise.all([getShopProducts(), getCategories()]);
   return (
     <ProductListing
       title={category.title}
       description={category.description}
-      products={await getShopProducts(category.slug)}
+      products={products.filter((p) => p.category === category.slug)}
+      browse={stockedCategories(categories, products)}
       params={await searchParams}
       basePath={`/category/${category.slug}`}
     />

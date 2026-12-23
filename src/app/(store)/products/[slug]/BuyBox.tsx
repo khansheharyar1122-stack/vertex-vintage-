@@ -40,7 +40,7 @@ export function BuyBox({ product }: { product: Product }) {
   if (stock !== "available" && stock !== "reserved")
     return (
       <div className="border-l-4 border-ink bg-surface-container-low p-4">
-        <p className="font-display text-lg font-bold">Sold</p>
+        <p className="font-display text-lg font-semibold">Sold</p>
         <p className="mt-1 text-on-surface-variant">There was only one of these.</p>
         <ButtonLink href="/products" className="mt-4">
           See what’s still here

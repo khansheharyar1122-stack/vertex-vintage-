@@ -118,8 +118,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <Gallery images={p.images.map((i) => i.url)} title={p.title} category={p.category} />
 
           <div className="md:sticky md:top-24 md:self-start">
-            <h1 className="headline text-3xl lg:text-[2.6rem]">{p.title}</h1>
-            <p className="mt-3 font-display text-2xl font-semibold">
+            <h1 className="headline text-[1.75rem] lg:text-4xl">{p.title}</h1>
+            <p className="mt-2.5 font-display text-xl font-semibold">
               <Price product={p} />
             </p>
             <p className="mt-2 text-on-surface-variant">
@@ -227,7 +227,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         {related.length > 0 && (
           <section className="mt-20">
-            <h2 className="headline mb-8 text-3xl">More like this</h2>
+            <h2 className="headline mb-7 text-[1.75rem] lg:text-4xl">More like this</h2>
             <ProductGrid products={related} />
           </section>
         )}
@@ -239,7 +239,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-7 border-t border-on-surface pt-4">
-      <h2 className="mb-3 font-display text-lg font-bold">{title}</h2>
+      <h2 className="mb-3 font-display text-lg font-semibold">{title}</h2>
       {children}
     </section>
   );

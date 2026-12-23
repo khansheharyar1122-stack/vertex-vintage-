@@ -22,7 +22,7 @@ export function CategoryTile({ slug, title, count, cover, wide }: { slug: string
         )}
       </div>
       <div className="flex items-center justify-between gap-2 border-b border-current py-3">
-        <span className="font-display font-semibold leading-tight sm:text-lg">{title}</span>
+        <span className="text-[15px] font-semibold leading-tight sm:text-base">{title}</span>
         {count > 0 && (
           <span className="flex items-center gap-2 text-sm">
             {count} <Icon name="arrow_forward" size={18} className="transition-transform group-hover:translate-x-1" />

@@ -179,7 +179,7 @@ export function CheckoutClient({
         </div>
 
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-4 font-display text-xl font-bold">Contact</legend>
+          <legend className="mb-4 font-display text-xl font-semibold">Contact</legend>
           {!user && (
             <p className="-mt-2 text-sm text-on-surface-variant sm:col-span-2">
               No account needed.{" "}
@@ -195,7 +195,7 @@ export function CheckoutClient({
         </fieldset>
 
         <fieldset className="grid gap-4 sm:grid-cols-2">
-          <legend className="mb-4 font-display text-xl font-bold">Delivery address</legend>
+          <legend className="mb-4 font-display text-xl font-semibold">Delivery address</legend>
           <Field label="Address line 1" autoComplete="address-line1" className="sm:col-span-2" {...field("line1")} />
           <Field label="Address line 2 (optional)" autoComplete="address-line2" className="sm:col-span-2" {...field("line2")} />
           <Field label="Town or city" autoComplete="address-level2" {...field("city")} />
@@ -208,7 +208,7 @@ export function CheckoutClient({
         </fieldset>
 
         <fieldset>
-          <legend className="mb-4 font-display text-xl font-bold">Delivery</legend>
+          <legend className="mb-4 font-display text-xl font-semibold">Delivery</legend>
           <div className="divide-y divide-outline-variant border-y border-outline-variant">
             {methods.map((m) => {
               const cost = shippingCost(m, subtotal - discount, { freeShippingOverPence });
@@ -220,7 +220,7 @@ export function CheckoutClient({
         </fieldset>
 
         <fieldset>
-          <legend className="mb-4 font-display text-xl font-bold">Payment</legend>
+          <legend className="mb-4 font-display text-xl font-semibold">Payment</legend>
           <div className="divide-y divide-outline-variant border-y border-outline-variant">
             {usable.map((p) => (
               <Option
@@ -242,7 +242,7 @@ export function CheckoutClient({
       </div>
 
       <aside className="h-fit border-t border-on-surface pt-5 lg:sticky lg:top-24">
-        <h2 className="mb-2 font-display text-xl font-bold">Your order</h2>
+        <h2 className="mb-2 font-display text-xl font-semibold">Your order</h2>
         <ul className="divide-y divide-outline-variant">
           {lines.map((l) => (
             <li key={l.productId} className="flex gap-3 py-3">
@@ -305,7 +305,7 @@ export function CheckoutClient({
           <Row label="Delivery" value={shipping ? formatGBP(shipping) : "Free"} />
           <div className="mt-2 flex items-baseline justify-between border-t border-on-surface pt-3">
             <dt className="font-semibold">Total</dt>
-            <dd className="font-display text-2xl font-bold">{formatGBP(total)}</dd>
+            <dd className="font-display text-2xl font-semibold">{formatGBP(total)}</dd>
           </div>
         </dl>
 
