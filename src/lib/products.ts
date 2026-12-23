@@ -9,7 +9,7 @@ import {
   type QueryConstraint,
 } from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
-import { isAvailable, isNewDrop } from "./stock";
+import { isAvailable, isNewDrop, isReduced } from "./stock";
 import type { Audience, Condition, Product } from "@/types";
 
 // Firestore-backed catalogue, read through the client SDK so the security
@@ -34,6 +34,8 @@ export function toProduct(id: string, data: Record<string, unknown>): Product {
     condition: d.condition ?? "Good",
     flaws: d.flaws ?? [],
     pricePence: Number(d.pricePence ?? 0),
+    wasPence: d.wasPence ?? null,
+    prices: d.prices ?? [],
     images: d.images ?? [],
     publication: d.publication ?? "draft",
     stockStatus: d.stockStatus ?? "available",
@@ -75,6 +77,11 @@ export async function getShopProducts(category?: string): Promise<Product[]> {
 
 export async function getNewDrops(): Promise<Product[]> {
   return (await getShopProducts()).filter((p) => isNewDrop(p));
+}
+
+/** Pieces showing an earlier, higher price. */
+export async function getReduced(): Promise<Product[]> {
+  return (await getShopProducts()).filter(isReduced);
 }
 
 /** Any published piece, sold ones included, so old links still resolve. */

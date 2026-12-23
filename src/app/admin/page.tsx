@@ -19,9 +19,14 @@ export default function AdminHome() {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/London" });
   const head = (
     <PageHead title="Home" note={today}>
+      <span className="flex flex-wrap gap-2">
+      <ButtonLink href="/admin/homepage" variant="secondary">
+        <Icon name="layout" size={18} /> Edit homepage
+      </ButtonLink>
       <ButtonLink href="/admin/products/new">
         <Icon name="add" size={18} /> Add a product
       </ButtonLink>
+      </span>
     </PageHead>
   );
   if (!d)
@@ -41,6 +46,7 @@ export default function AdminHome() {
     { href: "/admin/orders?view=cash", label: "Cash to collect", value: formatGBP(d.cashDuePence), on: d.cashDuePence > 0 },
     { href: "/admin/orders?view=way", label: "On the way", value: d.onTheWay, on: d.onTheWay > 0 },
     { href: "/admin/orders?view=unpaid", label: "Waiting for payment", value: d.awaitingPayment, on: d.awaitingPayment > 0 },
+    { href: "/admin/reviews", label: "Reviews to check", value: d.reviewsWaiting, on: d.reviewsWaiting > 0 },
     { href: "/admin/products?view=draft", label: "Drafts to finish", value: d.stock.draft, on: d.stock.draft > 0 },
   ].filter((j) => j.on);
 
@@ -82,7 +88,7 @@ export default function AdminHome() {
             ) : (
               <p className="flex h-48 flex-col items-center justify-center gap-3 text-center text-on-surface-variant">
                 <Icon name="check" size={32} className="text-accent" />
-                No orders waiting on you.
+                Nothing is waiting on you.
               </p>
             )}
           </Panel>

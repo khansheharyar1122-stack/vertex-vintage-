@@ -32,6 +32,9 @@
     background: rgb(10 10 10 / 0.55);
   }
   @media (prefers-reduced-motion: reduce) {
+    .hang {
+      animation: none !important;
+    }
     *,
     *::before,
     *::after {
@@ -68,6 +71,28 @@
     --flat-panel: theme("colors.accent");
     --flat-dim: theme("colors.accent-light");
     --flat-dim-text: theme("colors.ink");
+  }
+  /* Pieces on the homepage rail: slid on, then left to swing. */
+  .hang {
+    transform-origin: 50% 8px;
+    animation: hang 1.6s cubic-bezier(0.22, 0.8, 0.3, 1) both;
+  }
+  @keyframes hang {
+    0% {
+      transform: translateX(90px) rotate(7deg);
+    }
+    40% {
+      transform: translateX(0) rotate(-3.5deg);
+    }
+    65% {
+      transform: rotate(1.6deg);
+    }
+    85% {
+      transform: rotate(-0.6deg);
+    }
+    100% {
+      transform: none;
+    }
   }
   .field {
     @apply w-full border border-outline bg-surface-container-lowest px-3.5 py-3 text-base text-on-surface placeholder:text-on-surface-variant/70 focus:border-on-surface;

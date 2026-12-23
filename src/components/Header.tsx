@@ -24,7 +24,8 @@ const SECONDARY = [
 const iconLink =
   "flex h-11 w-11 items-center justify-center text-bone transition-colors hover:text-accent-light";
 
-export function Header({ announcement }: { announcement: string }) {
+export function Header({ announcement, announcementHref, sale }: { announcement: string; announcementHref?: string; /** Adds "Sale" to the menu. */ sale?: boolean }) {
+  const nav = sale ? [...NAV.slice(0, 3), { href: "/sale", label: "Sale" }, NAV[3]] : NAV;
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const openBag = useCartStore((s) => s.open);
@@ -66,7 +67,15 @@ export function Header({ announcement }: { announcement: string }) {
         Skip to content
       </a>
       {announcement && (
-        <p className="border-b border-ink-line px-4 py-2 text-center text-sm">{announcement}</p>
+        <p className="border-b border-ink-line px-4 py-2 text-center text-sm">
+          {announcementHref ? (
+            <Link href={announcementHref} className="underline decoration-bone-muted underline-offset-4 hover:decoration-bone">
+              {announcement}
+            </Link>
+          ) : (
+            announcement
+          )}
+        </p>
       )}
 
       <div className="wrap flex h-16 items-center justify-between gap-3 lg:h-[72px]">
@@ -83,7 +92,7 @@ export function Header({ announcement }: { announcement: string }) {
         </Link>
 
         <nav aria-label="Main" className="hidden items-center gap-8 lg:flex">
-          {NAV.map((l) => (
+          {nav.map((l) => (
             <Link
               key={l.href}
               href={l.href}
@@ -141,7 +150,7 @@ export function Header({ announcement }: { announcement: string }) {
           aria-label="Main"
           className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-ink-line bg-ink px-margin-mobile pb-8 pt-2 lg:hidden"
         >
-          {NAV.map((l) => (
+          {nav.map((l) => (
             <Link key={l.href} href={l.href} className="headline block border-b border-ink-line py-4 text-2xl">
               {l.label}
             </Link>

@@ -12,6 +12,10 @@ export function shippingCost(
   return free != null && discountedSubtotal >= free ? 0 : method.pricePence;
 }
 
+/** Whether a code could still be used by someone, whatever's in their bag. */
+export const couponWorks = (c: Coupon, now = Date.now()) =>
+  c.active && !(c.expiresAt && Date.parse(c.expiresAt) < now) && !(c.usageLimit != null && c.timesUsed >= c.usageLimit);
+
 export type CouponCheck =
   | { ok: true; discountPence: number }
   | { ok: false; reason: "invalid" | "expired" | "used_up" | "minimum" };

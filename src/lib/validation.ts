@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AUDIENCES, CONDITIONS, MEASUREMENT_LABELS, type MeasurementKey } from "@/types";
+import { AUDIENCES, CONDITIONS, MEASUREMENT_LABELS, PIECE_SOURCES, SECTION_TYPES, type MeasurementKey } from "@/types";
 import { MAX_BAG_ITEMS } from "./site";
 
 // Royal Mail format. The Crown Dependencies share it but aren't in the UK.
@@ -94,6 +94,8 @@ export const productSchema = z.object({
   condition: z.enum(CONDITIONS),
   flaws: z.array(required(200, "Remove empty flaw entries.")).max(20),
   pricePence: pence,
+  /** Whether to show the last higher price crossed out. The server works out what it was. */
+  showWas: z.boolean().default(false),
   images: z.array(imageSchema).max(12),
   publication: z.enum(["draft", "published", "archived"]),
   featured: z.boolean(),
@@ -121,8 +123,6 @@ export const categorySchema = z.object({
 const urlOrEmpty = z.union([z.literal(""), z.string().trim().url("Enter a full https:// link.").startsWith("https://", "Enter a link that starts with https://")]);
 
 export const settingsSchema = z.object({
-  announcement: text(140),
-  heroImage: imageSchema.nullable(),
   contactEmail: z.union([z.literal(""), z.string().trim().email("Enter a valid contact email.")]),
   contactPhone: text(30),
   instagram: urlOrEmpty,
@@ -145,6 +145,53 @@ export const settingsSchema = z.object({
   legalAddress: text(300),
   companyNumber: text(20),
   vatNumber: text(20),
+});
+
+const link = text(300).regex(/^(|#[a-z-]+|\/(?!\/)\S*|https:\/\/\S+)$/, "Links start with / for a page on this shop, or https:// for another site.");
+const ids = z.array(docId).max(24, "Choose 24 pieces at most.");
+
+export const homeSchema = z.object({
+  announcement: text(140),
+  announcementHref: link,
+  heroImage: imageSchema.nullable(),
+  home: z.object({
+    title: required(80, "Write the main headline."),
+    text: text(300),
+    button: text(30),
+    href: link,
+    productIds: ids,
+    saleInMenu: z.boolean(),
+    sections: z
+      .array(
+        z.object({
+          id: docId,
+          type: z.enum(SECTION_TYPES),
+          on: z.boolean(),
+          title: text(100),
+          text: text(600),
+          button: text(30),
+          href: link,
+          tone: z.enum(["light", "dark", "olive"]),
+          image: imageSchema.nullable(),
+          source: z.enum(PIECE_SOURCES),
+          category: z.string().regex(/^[a-z0-9-]{0,70}$/),
+          maxPence: pence.nullable(),
+          productIds: ids,
+          layout: z.enum(["lead", "grid", "row"]),
+          limit: z.number().int().min(1).max(24),
+          code: z.string().trim().toUpperCase().regex(/^([A-Z0-9-]{3,30})?$/, "That promo code isn't valid."),
+          endsOn: z.string().regex(/^(\d{4}-\d{2}-\d{2})?$/, "Choose the last day from the calendar."),
+        })
+      )
+      .max(30, "That's more sections than the homepage can hold.")
+      .refine((s) => new Set(s.map((x) => x.id)).size === s.length, "Two sections share an id. Reload and try again."),
+  }),
+});
+
+export const reviewSchema = z.object({
+  rating: z.number({ error: "Choose how many stars." }).int().min(1, "Choose how many stars.").max(5),
+  name: required(40, "Enter the name to show."),
+  text: text(1500).min(10, "Write a sentence or two, so it helps other people."),
 });
 
 export const couponSchema = z

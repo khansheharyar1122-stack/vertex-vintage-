@@ -17,9 +17,13 @@ import {
   type StoredOrder,
 } from "@/lib/orders/store";
 import { isOrderLinkConfigured } from "@/lib/orders/tokens";
+import { earlierPrice, recordPrice } from "@/lib/price-history";
 import { isPayPalConfigured } from "@/lib/payments/paypal";
 import { isStripeConfigured } from "@/lib/payments/stripe";
+import { couponWorks } from "@/lib/pricing";
 import { toProduct } from "@/lib/products";
+import { HIDE_REASONS } from "@/lib/review-rules";
+import { getPublishedReviews } from "@/lib/reviews";
 import { DEFAULT_SETTINGS } from "@/lib/settings";
 import { isSiteUrlReady } from "@/lib/site";
 import { effectiveStock } from "@/lib/stock";
@@ -28,11 +32,12 @@ import {
   couponSchema,
   firstIssue,
   fulfilmentSchema,
+  homeSchema,
   productSchema,
   publishProblems,
   settingsSchema,
 } from "@/lib/validation";
-import type { Category, Coupon, OrderStatus, Product, ProductImage, StockStatus, StoreSettings } from "@/types";
+import type { Category, Coupon, OrderStatus, Product, ProductImage, PublicReview, Review, StockStatus, StoreSettings } from "@/types";
 
 /*
  * Every export verifies the caller's ID token and their admin role on the
@@ -127,10 +132,10 @@ export async function saveProduct(
   return asAdmin(token, async () => {
     const parsed = productSchema.safeParse(input);
     if (!parsed.success) throw new InputError(firstIssue(parsed.error));
-    const data = parsed.data;
+    const { showWas, ...data } = parsed.data;
     checkImages(data.images, `products/${checkId(id)}/`);
     if (data.publication === "published") {
-      const problems = publishProblems(data);
+      const problems = publishProblems(parsed.data);
       if (problems.length) throw new InputError(`Not ready to publish. ${problems.join(" ")}`);
     }
 
@@ -142,9 +147,12 @@ export async function saveProduct(
       const existing = snap.exists ? toProduct(id, snap.data()!) : null;
       const publishedAt = existing?.publishedAt ?? (data.publication === "published" ? now : null);
 
+      const prices = recordPrice(existing, data, now);
+      const wasPence = showWas ? (earlierPrice(prices, data.pricePence)?.pence ?? null) : null;
+
       if (existing) {
         // Stock fields are left alone: only orders and setStock may move them.
-        tx.update(ref, { ...data, publishedAt, updatedAt: now });
+        tx.update(ref, { ...data, wasPence, prices, publishedAt, updatedAt: now });
         const kept = new Set(data.images.map((i) => i.path));
         return {
           sku: existing.sku,
@@ -158,6 +166,8 @@ export async function saveProduct(
       tx.set(counter, { last: next });
       tx.create(ref, {
         ...data,
+        wasPence,
+        prices,
         sku,
         slug,
         stockStatus: "available",
@@ -379,6 +389,7 @@ export interface Dashboard {
   refundsDue: number;
   disputes: number;
   emailsFailed: number;
+  reviewsWaiting: number;
   cashDuePence: number;
   last30: { orders: number; netPence: number };
   recent: Pick<StoredOrder, "id" | "orderNumber" | "status" | "totalPence" | "createdAt">[];
@@ -394,10 +405,11 @@ const ukDay = (at: string | number) => new Date(at).toLocaleDateString("en-CA", 
 export async function getDashboard(token: string): Promise<Result<Dashboard>> {
   return asAdmin(token, async () => {
     await releaseLapsedOrders().catch((err) => console.error("[admin] sweep failed:", err));
-    const [products, orders, settingsSnap] = await Promise.all([
+    const [products, orders, settingsSnap, waiting] = await Promise.all([
       db().collection("products").select("publication", "stockStatus", "reservedUntil").get(),
       loadOrders(1000),
       db().collection("settings").doc("store").get(),
+      db().collection("reviews").where("status", "==", "new").count().get(),
     ]);
     const s: StoreSettings = { ...DEFAULT_SETTINGS, ...settingsSnap.data() };
 
@@ -425,6 +437,7 @@ export async function getDashboard(token: string): Promise<Result<Dashboard>> {
       awaitingPayment: count("pending_payment"),
       refundsDue: all.filter((o) => o.paymentStatus === "refund_pending").length,
       disputes: all.filter((o) => o.dispute).length,
+      reviewsWaiting: waiting.data().count,
       emailsFailed: all.filter((o) => o.emailFailed).length,
       cashDuePence: all
         .filter((o) => o.paymentMethod === "cod" && o.paymentStatus === "unpaid" && ["confirmed", "packing", "dispatched", "delivered"].includes(o.status))
@@ -507,14 +520,95 @@ export async function saveSettings(token: string, input: unknown): Promise<Resul
   return asAdmin(token, async () => {
     const parsed = settingsSchema.safeParse(input);
     if (!parsed.success) throw new InputError(firstIssue(parsed.error));
-    if (parsed.data.heroImage) checkImages([parsed.data.heroImage], "site/");
-    const ref = db().collection("settings").doc("store");
-    const old = (await ref.get()).data()?.heroImage as ProductImage | null | undefined;
-    await ref.set(parsed.data);
-    if (old && old.path !== parsed.data.heroImage?.path) await deleteFiles([old.path]);
+    // Merged, because the homepage is kept in the same document.
+    await db().collection("settings").doc("store").set(parsed.data, { merge: true });
     revalidatePath("/", "layout");
     return null;
   }, "Changed settings");
+}
+
+// --- Homepage --------------------------------------------------------------
+
+export interface HomeEditor {
+  settings: StoreSettings;
+  products: Product[];
+  categories: Category[];
+  reviews: PublicReview[];
+  codes: string[];
+}
+
+/** Everything the homepage is made from, so the editor can preview it exactly. */
+export async function readHome(token: string): Promise<Result<HomeEditor>> {
+  return asAdmin(token, async () => {
+    const [settings, products, categories, coupons, reviews] = await Promise.all([
+      db().collection("settings").doc("store").get(),
+      db().collection("products").where("publication", "==", "published").where("stockStatus", "in", ["available", "reserved"]).get(),
+      db().collection("categories").get(),
+      db().collection("coupons").get(),
+      getPublishedReviews(),
+    ]);
+    return {
+      settings: { ...DEFAULT_SETTINGS, ...settings.data() },
+      products: products.docs
+        .map((d) => toProduct(d.id, d.data()))
+        .sort((a, b) => (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")),
+      categories: mergeCategories(categories.docs.map((d) => ({ ...(d.data() as Category), slug: d.id }))),
+      reviews,
+      codes: coupons.docs.map((d) => d.data() as Coupon).filter(couponWorks).map((c) => c.code),
+    };
+  });
+}
+
+const homeImages = (s: Pick<StoreSettings, "heroImage" | "home">) =>
+  [s.heroImage, ...(s.home?.sections.map((x) => x.image) ?? [])].filter((i): i is ProductImage => Boolean(i));
+
+export async function saveHome(token: string, input: unknown): Promise<Result> {
+  return asAdmin(token, async () => {
+    const parsed = homeSchema.safeParse(input);
+    if (!parsed.success) throw new InputError(firstIssue(parsed.error));
+    checkImages(homeImages(parsed.data), "site/");
+    for (const { code } of parsed.data.home.sections) {
+      if (code && !(await db().collection("coupons").doc(code).get()).exists)
+        throw new InputError(`There's no promo code called ${code}. Add it under Promo codes first.`);
+    }
+    const ref = db().collection("settings").doc("store");
+    const old = { ...DEFAULT_SETTINGS, ...(await ref.get()).data() } as StoreSettings;
+    // mergeFields swaps each of these whole; a plain merge would blend the old photo into the new.
+    await ref.set(parsed.data, { mergeFields: Object.keys(parsed.data) });
+    const kept = new Set(homeImages(parsed.data).map((i) => i.path));
+    await deleteFiles(homeImages(old).map((i) => i.path).filter((p) => !kept.has(p)));
+    revalidatePath("/", "layout");
+    return null;
+  }, "Changed the homepage");
+}
+
+// --- Reviews ---------------------------------------------------------------
+
+export async function listReviews(token: string): Promise<Result<Review[]>> {
+  return asAdmin(token, async () =>
+    (await db().collection("reviews").orderBy("createdAt", "desc").limit(500).get()).docs.map((d) => d.data() as Review)
+  );
+}
+
+/** Hiding needs a reason from the list, and a low score isn't one of them. */
+export async function moderateReview(
+  token: string,
+  id: string,
+  change: { status: "shown" } | { status: "hidden"; because: string } | { reply: string }
+): Promise<Result> {
+  return asAdmin(token, async () => {
+    const ref = db().collection("reviews").doc(checkId(id));
+    if (!(await ref.get()).exists) throw new InputError("That review no longer exists.");
+    if ("reply" in change) await ref.update({ reply: String(change.reply).trim().slice(0, 1000) });
+    else if (change.status === "shown") await ref.update({ status: "shown", hiddenBecause: "" });
+    else {
+      if (!(HIDE_REASONS as readonly string[]).includes(change.because)) throw new InputError("Choose why you're hiding it.");
+      await ref.update({ status: "hidden", hiddenBecause: change.because });
+    }
+    revalidatePath("/");
+    revalidatePath("/reviews");
+    return null;
+  }, "reply" in change ? `Replied to review ${id}` : `Set review ${id} to ${change.status}`);
 }
 
 export async function listCoupons(token: string): Promise<Result<Coupon[]>> {

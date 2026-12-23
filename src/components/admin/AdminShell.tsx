@@ -50,8 +50,10 @@ const NAV: { href: string; label: string; icon: IconName; phone?: boolean }[] = 
   { href: "/admin", label: "Home", icon: "home", phone: true },
   { href: "/admin/orders", label: "Orders", icon: "orders", phone: true },
   { href: "/admin/products", label: "Products", icon: "tag", phone: true },
+  { href: "/admin/homepage", label: "Homepage", icon: "layout" },
   { href: "/admin/categories", label: "Categories", icon: "grid" },
   { href: "/admin/coupons", label: "Promo codes", icon: "ticket" },
+  { href: "/admin/reviews", label: "Reviews", icon: "star" },
   { href: "/admin/reports", label: "Sales", icon: "chart", phone: true },
   { href: "/admin/settings", label: "Settings", icon: "settings", phone: true },
 ];

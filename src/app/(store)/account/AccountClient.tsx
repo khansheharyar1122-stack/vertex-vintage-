@@ -99,6 +99,7 @@ export function AccountClient() {
                     </span>
                     <span className="mt-0.5 block text-sm text-on-surface-variant">
                       {o.orderNumber}, {formatDate(o.createdAt)}
+                      {o.canReview && <span className="mt-1 block font-semibold text-accent">Leave a review</span>}
                     </span>
                   </span>
                   <span className="flex items-center gap-4 sm:gap-6">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { ReviewCard } from "@/components/ReviewCard";
 import { isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { formatDate, formatGBP } from "@/lib/format";
 import { METHOD_LABELS, ORDER_LABELS, PAYMENT_LABELS } from "@/lib/order-labels";
@@ -10,7 +11,9 @@ import { settleReview, syncStripe } from "@/lib/orders/service";
 import { getOrder } from "@/lib/orders/store";
 import { orderAssistanceLink } from "@/lib/whatsapp";
 import type { OrderStatus } from "@/types";
+import { canReview, getReview } from "@/lib/reviews";
 import { OrderEffects } from "./OrderEffects";
+import { ReviewForm } from "./ReviewForm";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -39,6 +42,15 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         </EmptyState>
       </div>
     );
+
+  const reviewable = canReview(order);
+  // A failed look-up only hides the form; the order itself still shows.
+  const review = reviewable
+    ? await getReview(order.id).catch((err) => {
+        console.error("[reviews] look-up failed:", err);
+        return undefined;
+      })
+    : undefined;
 
   const pending = order.status === "pending_payment";
   const live = STEPS.includes(order.status);
@@ -114,6 +126,24 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             </>
           )}
         </p>
+      )}
+
+      {reviewable && review !== undefined && (
+        <section id="review" className="mt-12 grid scroll-mt-28 gap-8 bg-surface-container-lowest p-5 sm:p-8 lg:grid-cols-[1fr_1.4fr] lg:gap-14 lg:p-12">
+          <div>
+            <h2 className="headline text-3xl lg:text-5xl">{review ? "Your review" : "How did we do?"}</h2>
+            <p className="mt-4 max-w-sm text-on-surface-variant">
+              {review
+                ? review.status === "shown"
+                  ? "It’s on the shop. Thank you."
+                  : review.status === "hidden"
+                    ? `We haven’t published it. Reason: ${review.hiddenBecause.toLowerCase()}.`
+                    : "We’ll read it and put it up on the shop."
+                : "Tell the next person what it’s like to buy from us. We publish good and bad."}
+            </p>
+          </div>
+          {review ? <ReviewCard review={review} /> : <ReviewForm orderId={order.id} name={order.customer.name.split(" ")[0]} />}
+        </section>
       )}
 
       <div className="mt-12 grid gap-12 lg:grid-cols-[1fr_360px]">

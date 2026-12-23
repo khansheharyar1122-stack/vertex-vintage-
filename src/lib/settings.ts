@@ -6,7 +6,9 @@ import type { StoreSettings } from "@/types";
 // checkout stays closed and unset details are simply not shown.
 export const DEFAULT_SETTINGS: StoreSettings = {
   announcement: "",
+  announcementHref: "",
   heroImage: null,
+  home: null,
   contactEmail: "",
   contactPhone: "",
   instagram: "",

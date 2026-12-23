@@ -14,7 +14,8 @@ import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { deleteProduct, getProduct, listCategories, saveProduct, setStock } from "@/lib/actions/admin";
 import { CONDITION_GUIDE } from "@/lib/condition-guide";
-import { parsePounds, penceToInput } from "@/lib/format";
+import { formatDate, formatGBP, parsePounds, penceToInput } from "@/lib/format";
+import { earlierPrice, recordPrice } from "@/lib/price-history";
 import { effectiveStock } from "@/lib/stock";
 import {
   AUDIENCES,
@@ -40,6 +41,7 @@ const BLANK = {
   colour: "",
   condition: "Very Good" as Condition,
   price: "",
+  showWas: false,
   flaws: "",
   featured: false,
   images: [] as ProductImage[],
@@ -49,6 +51,7 @@ const BLANK = {
 const toForm = (p: Product): typeof BLANK => ({
   ...p,
   price: penceToInput(p.pricePence),
+  showWas: p.wasPence != null,
   flaws: p.flaws.join("\n"),
   measurements: Object.fromEntries(Object.entries(p.measurements).map(([k, v]) => [k, String(v)])),
 });
@@ -140,6 +143,7 @@ export default function ProductEditor() {
       measurements,
       flaws: form.flaws.split("\n").map((f) => f.trim()).filter(Boolean),
       pricePence,
+      showWas: rest.showWas,
       publication: to,
     });
     setBusy(false);
@@ -157,6 +161,13 @@ export default function ProductEditor() {
     if (r.ok) after();
     else setMessage({ tone: "error", text: r.error! });
   }
+
+  // Only a price it was really published at can be offered as the old one.
+  const typed = parsePounds(form.price);
+  const was =
+    saved && typed
+      ? earlierPrice(recordPrice(saved.product, { pricePence: typed, publication: "published" }, new Date().toISOString()), typed)
+      : null;
 
   const stock = saved ? effectiveStock(saved.product) : "available";
 
@@ -194,7 +205,18 @@ export default function ProductEditor() {
             <Field label="Label size" hint="Exactly as printed, or “No label”." {...text("sizeLabel")} />
             <Field label="Colour" {...text("colour")} />
             <Select label="For" value={form.audience} onChange={(e) => set({ audience: e.target.value as Audience })} options={AUDIENCES.map((a) => ({ value: a, label: { unisex: "Anyone (unisex)", men: "Men", women: "Women" }[a] }))} />
-            <Field label="Price (£)" inputMode="decimal" {...text("price")} />
+            <div>
+              <Field label="Price (£)" inputMode="decimal" hint={saved && !was ? "Lower it to put this piece in the sale." : undefined} {...text("price")} />
+              {was && (
+                <div className="mt-2">
+                  <Check label={`Show the old price, ${formatGBP(was.pence)}, crossed out`} checked={form.showWas} onChange={(e) => set({ showWas: e.target.checked })} />
+                  <p className="text-sm text-on-surface-variant">
+                    It was on sale at {formatGBP(was.pence)} from {formatDate(was.from)}
+                    {was.to && ` to ${formatDate(was.to)}`}. Only show it if that was long enough to be a genuine price. Four weeks is a safe guide.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </Panel>
 
@@ -233,7 +255,10 @@ export default function ProductEditor() {
               <p className="text-sm text-on-surface-variant">
                 {form.sizeLabel || "Size"}, {form.condition}
               </p>
-              <p className="mt-1 font-semibold">{form.price ? `£${form.price.replace("£", "")}` : "Price"}</p>
+              <p className="mt-1 font-semibold">
+                {was && form.showWas && <s className="mr-1.5 font-normal opacity-70">{formatGBP(was.pence)}</s>}
+                {form.price ? `£${form.price.replace("£", "")}` : "Price"}
+              </p>
             </Panel>
             <Panel title="Ready to publish?">
               <ul className="grid gap-2 text-sm">

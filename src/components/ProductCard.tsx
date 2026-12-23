@@ -2,18 +2,18 @@ import Image from "next/image";
 import Link from "next/link";
 import clsx from "clsx";
 import type { Product } from "@/types";
-import { formatGBP } from "@/lib/format";
-import { effectiveStock, isNewDrop } from "@/lib/stock";
+import { effectiveStock, isNewDrop, isReduced } from "@/lib/stock";
 import { Badge } from "./Badge";
 import { GarmentFlat } from "./GarmentFlat";
+import { Price } from "./Price";
 import { QuickAdd } from "./QuickAdd";
 import { WishlistButton } from "./WishlistButton";
 
-export function ProductCard({ product: p, priority }: { product: Product; priority?: boolean }) {
+export function ProductCard({ product: p, priority, lead }: { product: Product; priority?: boolean; /** Twice the size, to open a grid. */ lead?: boolean }) {
   const stock = effectiveStock(p);
   return (
-    <article className="group relative flex flex-col">
-      <div className="relative aspect-[4/5] overflow-hidden bg-surface-container">
+    <article className={clsx("group relative flex flex-col", lead && "col-span-2 lg:row-span-2")}>
+      <div className={clsx("relative aspect-[4/5] overflow-hidden bg-surface-container text-on-surface", lead && "lg:aspect-auto lg:flex-1")}>
         {p.images[0] ? (
           <>
           <Image
@@ -21,12 +21,12 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
             alt=""
             fill
             priority={priority}
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+            sizes={lead ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"}
             className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
           />
           {/* Hidden, so never downloaded, on phones and touch screens. */}
           {p.images[1] && (
-            <Image src={p.images[1].url} alt="" fill sizes="25vw" className="hidden object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 lg:block" />
+            <Image src={p.images[1].url} alt="" fill sizes={lead ? "50vw" : "25vw"} className="hidden object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100 lg:block" />
           )}
           </>
         ) : (
@@ -39,6 +39,8 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
             <Badge tone="paper">On hold</Badge>
           ) : stock !== "available" ? (
             <Badge tone="ink">Sold</Badge>
+          ) : isReduced(p) ? (
+            <Badge tone="accent">Reduced</Badge>
           ) : isNewDrop(p) ? (
             <Badge tone="paper">New</Badge>
           ) : null}
@@ -49,18 +51,20 @@ export function ProductCard({ product: p, priority }: { product: Product; priori
         title={p.title}
         className="absolute right-1 top-1 z-10 text-ink before:absolute before:inset-1 before:-z-10 before:rounded-full before:bg-bone/90"
       />
-      <div className="flex flex-1 items-start justify-between gap-2 pt-3">
+      <div className={clsx("flex items-start justify-between gap-2 pt-3", !lead && "flex-1")}>
         <div className="min-w-0">
-          <h3 className="line-clamp-3 text-[15px] font-semibold leading-snug">
+          <h3 className={clsx("line-clamp-3 font-semibold leading-snug", lead ? "font-display text-xl lg:text-2xl" : "text-[15px]")}>
             {/* Stretches over the card so the photo is part of the same link. */}
             <Link href={`/products/${p.slug}`} className="after:absolute after:inset-0">
               {p.title}
             </Link>
           </h3>
-          <p className="mt-0.5 text-sm text-on-surface-variant">
+          <p className="mt-0.5 text-sm opacity-80">
             {p.sizeLabel}, {p.condition}
           </p>
-          <p className="mt-1 text-[15px] font-semibold">{formatGBP(p.pricePence)}</p>
+          <p className={clsx("mt-1 font-semibold", lead ? "text-lg" : "text-[15px]")}>
+            <Price product={p} />
+          </p>
         </div>
         {stock === "available" && <QuickAdd product={p} />}
       </div>

@@ -30,6 +30,10 @@ const PATHS = {
   external: "M10 5H5v14h14v-5M13.500 5H19v5.500M19 5l-8.500 8.500",
   logout: "M10 5H5v14h5M10 12h10m-4-4 4 4-4 4",
   expand: "m6 9 6 6 6-6",
+  star: "m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8L12 3.5Z",
+  copy: "M9 9h11v11H9V9ZM15 9V4H4v11h5",
+  layout: "M4 4h16v16H4V4Zm0 5.5h16M12 9.5V20",
+  up: "m6 15 6-6 6 6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -41,7 +41,7 @@ const HOW: Record<SetupId, How> = {
   },
   cleanup: { why: "Clears expired orders and retries failed emails each day.", steps: () => [inVercel("CRON_SECRET") + " Use a long random password.", REDEPLOY] },
   links: { why: "Protects the private order links sent to guests.", steps: () => [inVercel("ORDER_LINK_SECRET") + " Use a long random password.", REDEPLOY] },
-  photo: { why: "Leads the homepage. Without one, your newest piece does.", href: "/admin/settings#homepage", go: "Add a photo" },
+  photo: { why: "Fills the top of the homepage. Without one, your pieces hang on a rail there.", href: "/admin/homepage", go: "Add a photo" },
 };
 
 export function SetupGuide({ setup }: { setup: Dashboard["setup"] }) {

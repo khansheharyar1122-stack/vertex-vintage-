@@ -15,3 +15,5 @@ export const isAvailable = (p: StockFields) => effectiveStock(p) === "available"
 export function isNewDrop(p: Pick<Product, "publishedAt">, now = Date.now()): boolean {
   return Boolean(p.publishedAt && now - Date.parse(p.publishedAt) < NEW_DROP_DAYS * 86_400_000);
 }
+
+export const isReduced = (p: Pick<Product, "pricePence" | "wasPence">) => p.wasPence != null && p.wasPence > p.pricePence;

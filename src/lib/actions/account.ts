@@ -4,6 +4,7 @@ import { revokeOrderAccess } from "@/lib/orders/cookies";
 import { getAdminDb } from "@/lib/firebase/admin";
 import { AuthError, requireAuth } from "@/lib/firebase/require-admin";
 import { orderToken } from "@/lib/orders/tokens";
+import { canReview } from "@/lib/reviews";
 import type { Order, OrderStatus } from "@/types";
 
 export interface OrderSummary {
@@ -16,6 +17,8 @@ export interface OrderSummary {
   image: string;
   createdAt: string;
   href: string;
+  /** Delivered, and not reviewed yet. */
+  canReview: boolean;
 }
 
 export async function getMyOrders(
@@ -29,6 +32,8 @@ export async function getMyOrders(
       .orderBy("createdAt", "desc")
       .limit(100)
       .get();
+    const arrived = snap.docs.filter((d) => canReview(d.data() as Order)).map((d) => getAdminDb().collection("reviews").doc(d.id));
+    const reviewed = new Set(arrived.length ? (await getAdminDb().getAll(...arrived)).filter((d) => d.exists).map((d) => d.id) : []);
     return {
       ok: true,
       orders: snap.docs
@@ -44,6 +49,7 @@ export async function getMyOrders(
           firstTitle: o.items[0]?.title ?? "",
           image: o.items[0]?.image ?? "",
           createdAt: o.createdAt,
+          canReview: canReview(o) && !reviewed.has(o.id),
           href: `/api/orders/${o.id}/access?t=${orderToken(o.id)}`,
         })),
     };

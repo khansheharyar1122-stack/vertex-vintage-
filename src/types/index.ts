@@ -37,6 +37,11 @@ export const MEASUREMENT_LABELS = {
 } as const;
 export type MeasurementKey = keyof typeof MEASUREMENT_LABELS;
 
+export interface PricePoint {
+  pence: number;
+  from: string;
+}
+
 export interface Product {
   id: string;
   sku: string;
@@ -53,6 +58,10 @@ export interface Product {
   condition: Condition;
   flaws: string[];
   pricePence: number;
+  /** An earlier, higher price this piece really was on sale at, shown crossed out. */
+  wasPence: number | null;
+  /** Every price it has been published at, oldest first. Written by the server. */
+  prices: PricePoint[];
   images: ProductImage[];
   publication: Publication;
   stockStatus: StockStatus;
@@ -200,9 +209,69 @@ export interface Coupon {
   active: boolean;
 }
 
+/** What a customer said about an order they received. Its id is the order's. */
+export interface Review {
+  id: string;
+  orderNumber: string;
+  name: string;
+  /** 1 to 5. */
+  rating: number;
+  text: string;
+  /** What they bought, as it was listed. */
+  piece: string;
+  status: "new" | "shown" | "hidden";
+  /** Why it was hidden. Never "it was negative". */
+  hiddenBecause: string;
+  reply: string;
+  createdAt: string;
+}
+export type PublicReview = Pick<Review, "id" | "name" | "rating" | "text" | "piece" | "reply" | "createdAt">;
+
+export const SECTION_TYPES = ["facts", "pieces", "offer", "types", "spotlight", "brands", "fit", "story", "reviews", "grades"] as const;
+export type SectionType = (typeof SECTION_TYPES)[number];
+export const PIECE_SOURCES = ["new", "featured", "sale", "category", "under", "picked"] as const;
+export type PieceSource = (typeof PIECE_SOURCES)[number];
+
+/** One block of the homepage. Every type uses the same fields and ignores the rest. */
+export interface HomeSection {
+  id: string;
+  type: SectionType;
+  on: boolean;
+  title: string;
+  text: string;
+  button: string;
+  href: string;
+  tone: "light" | "dark" | "olive";
+  image: ProductImage | null;
+  source: PieceSource;
+  category: string;
+  maxPence: number | null;
+  productIds: string[];
+  layout: "lead" | "grid" | "row";
+  limit: number;
+  /** A promo code. The section hides itself once the code stops working. */
+  code: string;
+  /** Last UK day it shows, as 2026-12-31. Empty for no end. */
+  endsOn: string;
+}
+
+export interface HomeConfig {
+  title: string;
+  text: string;
+  button: string;
+  href: string;
+  /** Pieces to hang in the opening rail. Empty means featured, then newest. */
+  productIds: string[];
+  saleInMenu: boolean;
+  sections: HomeSection[];
+}
+
 export interface StoreSettings {
   announcement: string;
+  announcementHref: string;
   heroImage: ProductImage | null;
+  /** Null until the owner first saves the homepage. */
+  home: HomeConfig | null;
   contactEmail: string;
   contactPhone: string;
   instagram: string;

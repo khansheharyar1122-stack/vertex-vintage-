@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { drawnKeys, GarmentFlat } from "@/components/GarmentFlat";
 import { JsonLd } from "@/components/JsonLd";
+import { Price } from "@/components/Price";
 import { ProductGrid } from "@/components/ProductCard";
 import { CONDITION_GUIDE } from "@/lib/condition-guide";
 import { getCategories } from "@/lib/categories";
@@ -118,7 +119,9 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
           <div className="md:sticky md:top-24 md:self-start">
             <h1 className="headline text-3xl lg:text-[2.6rem]">{p.title}</h1>
-            <p className="mt-3 font-display text-2xl font-semibold">{formatGBP(p.pricePence)}</p>
+            <p className="mt-3 font-display text-2xl font-semibold">
+              <Price product={p} />
+            </p>
             <p className="mt-2 text-on-surface-variant">
               Size {p.sizeLabel}, {p.condition} condition
             </p>

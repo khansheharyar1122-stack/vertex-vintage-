@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
   const s = await getSettings();
   const ads = [META_PIXEL_ID && "Meta", TIKTOK_PIXEL_ID && "TikTok"].filter(Boolean).join(" and ");
   return (
-    <InfoPage title="Privacy policy" updated="22 December 2026">
+    <InfoPage title="Privacy policy" updated="23 December 2026">
       <p>This explains what we do with your personal information when you use this website or buy from us.</p>
       <h2>Who is responsible</h2>
       <BusinessDetails s={s} />
@@ -38,6 +38,10 @@ export default async function PrivacyPage() {
         <li>
           <b>Security.</b> A scrambled version of your IP address, kept briefly to block abuse of checkout. We
           have a legitimate interest in protecting the shop.
+        </li>
+        <li>
+          <b>Reviews.</b> If you review an order, we show your review, the name you chose, what you bought and the
+          date. We have a legitimate interest in letting other people see it. Ask us and we’ll take it down.
         </li>
         <li>
           <b>Messages.</b> What you send us when you get in touch, so that we can answer.

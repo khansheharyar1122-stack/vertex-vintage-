@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { useAdmin, useAdminData } from "@/components/admin/AdminShell";
-import { PhotoPicker } from "@/components/admin/PhotoPicker";
 import { Check, Loading, PageHead, Panel, TextArea } from "@/components/admin/ui";
 import { Button, ButtonLink } from "@/components/Button";
 import { Field } from "@/components/Field";
@@ -24,7 +23,6 @@ const SECTIONS = [
   ["contact", "Contact"],
   ["delivery", "Delivery options"],
   ["cash", "Cash on delivery"],
-  ["homepage", "Homepage"],
 ];
 
 export default function SettingsPage() {
@@ -60,7 +58,7 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
     setDirty(true);
     setMessage(null);
   };
-  const text = (k: "announcement" | "contactEmail" | "contactPhone" | "instagram" | "tiktok" | "legalName" | "companyNumber" | "vatNumber") => ({
+  const text = (k: "contactEmail" | "contactPhone" | "instagram" | "tiktok" | "legalName" | "companyNumber" | "vatNumber") => ({
     value: s[k],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       touch();
@@ -96,9 +94,18 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
   return (
     <form onSubmit={save}>
       <PageHead title="Settings" note="What customers see about your shop, and how it takes orders.">
-        <ButtonLink href="/admin/coupons" variant="secondary" className="lg:hidden">
-          Promo codes
-        </ButtonLink>
+        {/* On a phone the bar at the bottom has no room for these. */}
+        <div className="flex flex-wrap gap-2 lg:hidden">
+          <ButtonLink href="/admin/homepage" variant="secondary">
+            Homepage
+          </ButtonLink>
+          <ButtonLink href="/admin/reviews" variant="secondary">
+            Reviews
+          </ButtonLink>
+          <ButtonLink href="/admin/coupons" variant="secondary">
+            Promo codes
+          </ButtonLink>
+        </div>
       </PageHead>
       <div className="lg:grid lg:grid-cols-[180px_1fr] lg:gap-10">
       <nav aria-label="Settings sections" className="hidden lg:block">
@@ -162,13 +169,6 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
             Check that your courier collects cash before you switch this on. Orders are confirmed with nothing paid, so someone can take pieces off sale without buying them. Each customer is limited to 2 pieces and one open order.
           </p>
           <Field label="Largest cash order (£)" inputMode="decimal" hint="Leave blank for no limit." value={codMax} onChange={(e) => { touch(); setCodMax(e.target.value); }} />
-        </Panel>
-
-        <Panel id="homepage" title="Homepage">
-          <Field label="Announcement bar" hint="Leave blank to hide it." className="mb-5" {...text("announcement")} />
-          <p className="mb-2 text-sm font-semibold">Main photo</p>
-          <PhotoPicker max={1} folder="site" images={s.heroImage ? [s.heroImage] : []} onBusy={setBusy} onChange={(update) => { touch(); setS((now) => ({ ...now, heroImage: update(now.heroImage ? [now.heroImage] : [])[0] ?? null })); }} />
-          <p className="mt-3 text-sm text-on-surface-variant">Without one, the homepage leads with your newest or featured piece.</p>
         </Panel>
       </div>
       </div>

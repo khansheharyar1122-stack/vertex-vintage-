@@ -147,7 +147,7 @@ function compose(kind: string, order: StoredOrder): Content {
     return {
       subject: `Order ${n} is on its way`,
       heading: "On its way",
-      paragraphs: [`We’ve sent your order with ${esc(f.courier)}.${tracking}`],
+      paragraphs: [`We’ve sent your order with ${esc(f.courier)}.${tracking}`, "Once it has arrived, you can leave a review from your order page."],
       items: true,
     };
   if (kind.startsWith("tracking"))

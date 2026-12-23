@@ -28,6 +28,7 @@ const COLUMNS = [
     title: "Vertex Vintage",
     links: [
       { href: "/about", label: "About us" },
+      { href: "/reviews", label: "Reviews" },
       { href: "/privacy", label: "Privacy policy" },
       { href: "/terms", label: "Terms and conditions" },
     ],
