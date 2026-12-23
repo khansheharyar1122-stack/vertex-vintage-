@@ -1,6 +1,8 @@
 /** Brand constants shared by metadata, feeds, emails and structured data. */
 export const SITE_NAME = "Vertex Vintage";
 export const TAGLINE = "Curated Vintage. Individual Style.";
+export const SITE_DESCRIPTION =
+  "One-off vintage streetwear, delivered across the UK. Every piece is measured, graded and photographed, flaws included.";
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(
   /\/$/,
   ""

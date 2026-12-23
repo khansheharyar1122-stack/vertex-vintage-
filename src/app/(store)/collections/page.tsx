@@ -6,8 +6,8 @@ import { allCategories, getCategories } from "@/lib/categories";
 import { getShopProducts } from "@/lib/products";
 
 export const metadata: Metadata = {
-  title: "Collections",
-  description: "Browse Vertex Vintage by type, from vintage tees to jackets and denim.",
+  title: "Vintage Clothing by Type",
+  description: "Browse vintage by type: tees, sweatshirts and hoodies, jackets, jeans and trousers, sportswear and one-off finds. Delivered across the UK.",
   alternates: { canonical: "/collections" },
 };
 

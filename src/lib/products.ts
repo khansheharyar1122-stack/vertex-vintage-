@@ -1,3 +1,4 @@
+import { cache } from "react";
 import {
   collection,
   doc,
@@ -67,13 +68,12 @@ const newestFirst = (a: Product, b: Product) =>
   (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "");
 
 /** Published pieces that are for sale or on hold in someone's checkout. */
-export async function getShopProducts(category?: string): Promise<Product[]> {
-  const products = await readPublished(
-    where("stockStatus", "in", ["available", "reserved"]),
-    ...(category ? [where("category", "==", category)] : [])
-  );
-  return products.sort(newestFirst);
+export async function getShopProducts(): Promise<Product[]> {
+  // A copy, so one caller sorting the list can't reorder it for the rest of the page.
+  return [...(await readShop())];
 }
+/** Read once per page, however many parts of it ask. */
+const readShop = cache(async () => (await readPublished(where("stockStatus", "in", ["available", "reserved"]))).sort(newestFirst));
 
 export async function getNewDrops(): Promise<Product[]> {
   return (await getShopProducts()).filter((p) => isNewDrop(p));

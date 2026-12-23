@@ -12,8 +12,7 @@ import { getCategories } from "@/lib/categories";
 import { formatGBP } from "@/lib/format";
 import { getProductBySlug, getShopProducts } from "@/lib/products";
 import { getSettings } from "@/lib/settings";
-import { SITE_URL } from "@/lib/site";
-import { effectiveStock } from "@/lib/stock";
+import { breadcrumbJsonLd, productDescription, productJsonLd, productTitle } from "@/lib/seo";
 import { productInquiryLink } from "@/lib/whatsapp";
 import { MEASUREMENT_LABELS, type MeasurementKey } from "@/types";
 import { Gallery } from "./Gallery";
@@ -27,9 +26,8 @@ const load = cache(getProductBySlug);
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = await load((await params).slug);
   if (!p) return {};
-  const title = p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? `${p.brand} ${p.title}` : p.title;
-  const facts = `Size ${p.sizeLabel}, ${p.condition.toLowerCase()} condition, ${formatGBP(p.pricePence)}.`;
-  const description = `${facts} ${p.description}`.replace(/\s+/g, " ").slice(0, 158);
+  const title = productTitle(p);
+  const description = productDescription(p);
   return {
     title,
     description,
@@ -54,8 +52,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
     .sort((a, b) => Number(b.category === p.category) - Number(a.category === p.category))
     .slice(0, 4);
   const category = categories.find((c) => c.slug === p.category && c.active);
-  const stock = effectiveStock(p);
-  const url = `${SITE_URL}/products/${p.slug}`;
   const measured = (Object.keys(MEASUREMENT_LABELS) as MeasurementKey[]).filter((k) => p.measurements[k]);
   const onDrawing = drawnKeys(p.category).some((k) => p.measurements[k]);
   const methods = settings.shippingMethods.filter((m) => m.active);
@@ -71,38 +67,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <>
+      <JsonLd data={productJsonLd(p, settings)} />
       <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: p.title,
-          description: p.description,
-          sku: p.sku,
-          image: p.images.map((i) => i.url),
-          url,
-          ...(p.brand ? { brand: { "@type": "Brand", name: p.brand } } : {}),
-          ...(p.colour ? { color: p.colour } : {}),
-          size: p.sizeLabel,
-          offers: {
-            "@type": "Offer",
-            url,
-            priceCurrency: "GBP",
-            price: (p.pricePence / 100).toFixed(2),
-            itemCondition: "https://schema.org/UsedCondition",
-            availability: `https://schema.org/${stock === "available" ? "InStock" : stock === "reserved" ? "LimitedAvailability" : "SoldOut"}`,
-          },
-        }}
-      />
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "BreadcrumbList",
-          itemListElement: [
-            { name: "Shop all", item: `${SITE_URL}/products` },
-            ...(category ? [{ name: category.title, item: `${SITE_URL}/category/${category.slug}` }] : []),
-            { name: p.title, item: url },
-          ].map((x, i) => ({ "@type": "ListItem", position: i + 1, ...x })),
-        }}
+        data={breadcrumbJsonLd([
+          { name: "Shop all", path: "/products" },
+          ...(category ? [{ name: category.title, path: `/category/${category.slug}` }] : []),
+          { name: p.title, path: `/products/${p.slug}` },
+        ])}
       />
 
       <PageWrap className="pt-5 lg:pt-8">
@@ -133,7 +104,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             </p>
 
             <div className="mt-6">
-              <BuyBox product={p} />
+              <BuyBox product={p} more={category && others.some((o) => o.category === p.category) ? { href: `/category/${category.slug}`, title: category.title } : null} />
             </div>
             <ul className="mt-5 divide-y divide-outline-variant border-y border-outline-variant text-sm">
               {cheapest != null && (
@@ -189,7 +160,10 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                   </table>
                   <p className="mt-3 text-sm text-on-surface-variant">
                     Taken with the garment laid flat. Vintage sizing varies, so measure something you own and
-                    compare.
+                    compare.{" "}
+                    <Link href="/guides/how-to-measure-clothes" className="text-link">
+                      How to measure
+                    </Link>
                   </p>
                 </>
               ) : (
@@ -199,6 +173,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
             <Section title={`Condition: ${p.condition}`}>
               <p>{CONDITION_GUIDE.find((c) => c.label === p.condition)?.meaning}</p>
+              <p className="mt-2">
+                <Link href="/guides/vintage-condition-grades" className="text-link text-sm">
+                  What our grades mean
+                </Link>
+              </p>
               {p.flaws.length > 0 && (
                 <>
                   <p className="mt-3 font-semibold">Worth knowing</p>

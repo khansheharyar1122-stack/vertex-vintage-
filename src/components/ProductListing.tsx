@@ -2,11 +2,16 @@ import { PageWrap } from "@/components/PageWrap";
 import { AUDIENCES, CONDITIONS, type Audience, type Category, type Condition, type Product } from "@/types";
 import { stockedCategories, type StockedCategory } from "@/lib/categories";
 import { parsePounds } from "@/lib/format";
+import { breadcrumbJsonLd } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
+import { guideBySlug } from "@/content/guides";
 import { filterProducts, sizesIn, type SortKey } from "@/lib/products";
 import clsx from "clsx";
 import Link from "next/link";
 import { ButtonLink } from "./Button";
 import { EmptyState } from "./EmptyState";
+import { JsonLd } from "./JsonLd";
+import { TrackList } from "./Track";
 import { PageTitle } from "./PageTitle";
 import { ProductGrid } from "./ProductCard";
 import { ProductFilters } from "./ProductFilters";
@@ -24,6 +29,7 @@ export function ProductListing({
   browse,
   params,
   basePath,
+  about,
 }: {
   title: string;
   description?: string;
@@ -34,6 +40,8 @@ export function ProductListing({
   browse?: StockedCategory[];
   params: ListingParams;
   basePath: string;
+  /** Buying help for this type, under the pieces. */
+  about?: { about: string[]; guides: string[] };
 }) {
   const category = one(params.category);
   const shown = filterProducts(
@@ -51,6 +59,23 @@ export function ProductListing({
 
   return (
     <PageWrap>
+      {shown.length > 0 && (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "CollectionPage",
+            name: title,
+            url: `${SITE_URL}${basePath}`,
+            mainEntity: {
+              "@type": "ItemList",
+              numberOfItems: shown.length,
+              itemListElement: shown.slice(0, 50).map((p, i) => ({ "@type": "ListItem", position: i + 1, url: `${SITE_URL}/products/${p.slug}` })),
+            },
+          }}
+        />
+      )}
+      {basePath.startsWith("/category/") && <JsonLd data={breadcrumbJsonLd([{ name: "Shop all", path: "/products" }, { name: title, path: basePath }])} />}
+      {shown.length > 0 && <TrackList name={title} items={shown.slice(0, 20).map(({ sku, title, pricePence }) => ({ sku, title, pricePence }))} />}
       <PageTitle title={title}>{description}</PageTitle>
       {browse && browse.length > 1 && <Browse categories={browse} here={basePath} />}
       <div className={products.length ? "-mt-6 lg:-mt-8" : undefined}>
@@ -77,7 +102,33 @@ export function ProductListing({
           </ProductFilters>
         )}
       </div>
+      {about && about.about.length > 0 && <About title={title} text={about.about} guides={about.guides} />}
     </PageWrap>
+  );
+}
+
+function About({ title, text, guides }: { title: string; text: string[]; guides: string[] }) {
+  return (
+    <section className="mt-16 grid gap-6 border-t border-on-surface pt-6 lg:mt-24 lg:grid-cols-[1fr_1.6fr] lg:gap-10">
+      <h2 className="headline text-[1.75rem] lg:text-4xl">Buying {title.toLowerCase()}</h2>
+      <div className="max-w-[68ch] space-y-4 leading-relaxed">
+        {text.map((t) => (
+          <p key={t}>{t}</p>
+        ))}
+        <ul>
+          {guides.map(guideBySlug).map(
+            (g) =>
+              g && (
+                <li key={g.slug}>
+                  <Link href={`/guides/${g.slug}`} className="text-link inline-block py-1.5">
+                    {g.title}
+                  </Link>
+                </li>
+              )
+          )}
+        </ul>
+      </div>
+    </section>
   );
 }
 

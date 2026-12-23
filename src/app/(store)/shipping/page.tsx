@@ -5,8 +5,8 @@ import { formatGBP } from "@/lib/format";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
-  title: "Delivery",
-  description: "Delivery options, prices and tracking for Vertex Vintage orders in the UK.",
+  title: "UK Delivery",
+  description: "Delivery options, prices and tracking for Vertex Vintage orders to England, Scotland, Wales and Northern Ireland.",
   alternates: { canonical: "/shipping" },
 };
 

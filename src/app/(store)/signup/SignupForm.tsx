@@ -9,6 +9,7 @@ import { Field } from "@/components/Field";
 import { GoogleButton } from "@/components/GoogleButton";
 import { Notice } from "@/components/Notice";
 import { PasswordField } from "@/components/PasswordField";
+import { trackOnly } from "@/lib/analytics";
 import { signUp } from "@/lib/firebase/auth";
 
 export function SignupForm({ next }: { next: string }) {
@@ -24,7 +25,10 @@ export function SignupForm({ next }: { next: string }) {
     if (form.password.trim().length < 8) return setError("Use at least 8 characters for your password. Spaces at the ends don’t count.");
     setBusy(true);
     const result = await signUp({ ...form, email: form.email.trim(), phone: "" });
-    if (result.ok) return router.push(next);
+    if (result.ok) {
+      trackOnly("sign_up", { method: "email" });
+      return router.push(next);
+    }
     setBusy(false);
     setError(result.error);
   }

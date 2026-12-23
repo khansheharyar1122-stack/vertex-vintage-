@@ -4,8 +4,8 @@ import { InfoPage } from "@/components/InfoPage";
 import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
-  title: "Returns and refunds",
-  description: "How to cancel, return or report a problem with a Vertex Vintage order.",
+  title: "Returns and Refunds",
+  description: "You have 14 days after delivery to change your mind. How to cancel, return or report a problem with a Vertex Vintage order.",
   alternates: { canonical: "/returns" },
 };
 

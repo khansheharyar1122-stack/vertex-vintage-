@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
-import { SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
 
 // Self-hosted, so visitors' browsers never contact a font service.
 const hanken = localFont({
@@ -17,13 +17,11 @@ const bodoni = localFont({
   display: "swap",
   adjustFontFallback: "Times New Roman",
 });
-const description =
-  "One-off vintage streetwear, delivered across the UK. Every piece is measured, graded and photographed, flaws included.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${SITE_NAME} | ${TAGLINE}`, template: `%s | ${SITE_NAME}` },
-  description,
+  description: SITE_DESCRIPTION,
   openGraph: {
     type: "website",
     siteName: SITE_NAME,

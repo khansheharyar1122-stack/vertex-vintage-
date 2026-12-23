@@ -8,7 +8,7 @@ import { HOLD_MINUTES } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms and conditions",
-  description: "The terms that apply when you buy from Vertex Vintage.",
+  description: "The terms that apply when you buy from Vertex Vintage: orders, prices, payment, delivery, returns and your legal rights.",
   alternates: { canonical: "/terms" },
 };
 

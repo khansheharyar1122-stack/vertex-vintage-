@@ -3,8 +3,8 @@ import { ButtonLink } from "@/components/Button";
 import { GarmentFlat } from "@/components/GarmentFlat";
 
 export const metadata: Metadata = {
-  title: "About us",
-  description: "Vertex Vintage sells one-off vintage streetwear to customers across the UK.",
+  title: "About Us: One-of-One Vintage Streetwear",
+  description: "Vertex Vintage is a UK online shop for one-off vintage streetwear. How we measure, grade and describe every piece, flaws included.",
   alternates: { canonical: "/about" },
 };
 

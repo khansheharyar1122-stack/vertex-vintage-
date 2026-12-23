@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { collection, getDocs } from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { Category, Product } from "@/types";
@@ -26,7 +27,8 @@ export function mergeCategories(stored: Category[]): Category[] {
   return Array.from(bySlug.values()).sort((a, b) => a.sort - b.sort || a.title.localeCompare(b.title));
 }
 
-export async function getCategories(): Promise<Category[]> {
+/** Read once per page, however many parts of it ask. */
+export const getCategories = cache(async (): Promise<Category[]> => {
   if (!isFirebaseConfigured) return CATEGORY_PRESETS;
   try {
     const snap = await getDocs(collection(getFirebaseDb(), "categories"));
@@ -42,7 +44,7 @@ export async function getCategories(): Promise<Category[]> {
   } catch (err) {
     return readFailed("categories", err, CATEGORY_PRESETS);
   }
-}
+});
 
 export interface StockedCategory extends Category {
   count: number;

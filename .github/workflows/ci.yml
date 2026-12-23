@@ -30,3 +30,8 @@ jobs:
       - run: npm run build
       # Loads the server from only the files a host would be sent.
       - run: node scripts/check-bundle.mjs
+      # Reads an empty shop the way a search engine would: titles, links, sitemap, private pages.
+      - run: |
+          npx next start -p 3000 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:3000/robots.txt
+          npm run seo -- http://localhost:3000

@@ -4,6 +4,7 @@ import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { ProductGrid } from "@/components/ProductCard";
+import { TrackSearch } from "@/components/Track";
 import { getShopProducts, matchesSearch } from "@/lib/products";
 
 // Stock is one of one, so what is for sale is read fresh every time.
@@ -18,6 +19,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <PageWrap>
+      {q && <TrackSearch term={q} results={results.length} />}
       <PageTitle title="Search" />
       <form action="/search" role="search" className="flex max-w-2xl gap-2">
         <input name="q" type="search" defaultValue={q} key={q} aria-label="Search the shop" placeholder="Brand, item, colour or size" className="field" />

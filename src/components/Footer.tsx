@@ -30,6 +30,7 @@ const COLUMNS = [
     title: "Vertex Vintage",
     links: [
       { href: "/about", label: "About us" },
+      { href: "/guides", label: "Guides" },
       { href: "/reviews", label: "Reviews" },
       { href: "/privacy", label: "Privacy policy" },
       { href: "/terms", label: "Terms and conditions" },
@@ -46,7 +47,7 @@ export function Footer({ settings }: { settings: StoreSettings }) {
       <div className="wrap py-10 lg:py-14">
         <div className="grid grid-cols-1 gap-9 lg:grid-cols-[1fr_1.6fr]">
           <div>
-            <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-36 lg:w-44" />
+            <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} sizes="176px" className="h-auto w-36 lg:w-44" />
             {social.length > 0 && (
               <ul className="-ml-3 mt-4 flex">
                 {social.map((x) => (

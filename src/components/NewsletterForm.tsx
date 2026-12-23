@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { subscribe } from "@/lib/actions/newsletter";
+import { trackOnly } from "@/lib/analytics";
 import { Button } from "./Button";
 
 export function NewsletterForm() {
@@ -18,9 +19,9 @@ export function NewsletterForm() {
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        setResult(
-          await subscribe(email).catch(() => ({ ok: false, message: "That didn't work. Please try again." }))
-        );
+        const answer = await subscribe(email).catch(() => ({ ok: false, message: "That didn't work. Please try again." }));
+        if (answer.ok) trackOnly("generate_lead", { form: "newsletter" });
+        setResult(answer);
         setBusy(false);
       }}
     >

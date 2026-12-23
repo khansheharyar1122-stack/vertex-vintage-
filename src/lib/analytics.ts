@@ -1,6 +1,7 @@
 "use client";
 
 import type { CartLine } from "@/types";
+import { GA_ID } from "./tracker-ids";
 
 export interface Consent {
   analytics: boolean;
@@ -47,6 +48,22 @@ declare global {
   }
 }
 
+/** Google Analytics loads a moment after the page, so events from before then wait for it. Without consent nothing is kept. */
+function ga(...args: unknown[]) {
+  if (window.gtag) return window.gtag(...args);
+  if (!GA_ID || !readConsent()?.analytics) return;
+  let tries = 0;
+  const wait = setInterval(() => {
+    if (window.gtag) window.gtag(...args);
+    if (window.gtag || ++tries > 20) clearInterval(wait);
+  }, 250);
+}
+
+/** Things only Google Analytics is told about: searches, lists seen, accounts and sign-ups. Never anything personal. */
+export function trackOnly(event: "search" | "view_item_list" | "sign_up" | "generate_lead", params: Record<string, unknown> = {}) {
+  if (typeof window !== "undefined") ga("event", event, params);
+}
+
 const NAMES = {
   view_item: { meta: "ViewContent", tiktok: "ViewContent" },
   add_to_cart: { meta: "AddToCart", tiktok: "AddToCart" },
@@ -65,7 +82,7 @@ export function track(
   const pence = extra.totalPence ?? items.reduce((sum, i) => sum + i.pricePence, 0);
   const value = pence / 100;
   const ids = items.map((i) => i.sku);
-  window.gtag?.("event", event, {
+  ga("event", event, {
     currency: "GBP",
     value,
     ...(extra.orderNumber ? { transaction_id: extra.orderNumber } : {}),

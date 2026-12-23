@@ -7,8 +7,8 @@ import { getShopProducts } from "@/lib/products";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Shop all vintage",
-  description: "Every piece for sale at Vertex Vintage: tees, sweatshirts, jackets, denim and more. One of each.",
+  title: "Shop Vintage Clothing Online UK",
+  description: "Shop vintage tees, sweatshirts, jackets, denim and sportswear. One of each, measured in cm and inches, condition graded, UK delivery.",
   alternates: { canonical: "/products" },
 };
 

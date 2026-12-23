@@ -6,7 +6,7 @@ import { generalInquiryLink } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "How to reach Vertex Vintage about an order, a piece or a return.",
+  description: "How to reach Vertex Vintage about an order, a piece you like, its measurements or a return.",
   alternates: { canonical: "/contact" },
 };
 

@@ -14,7 +14,8 @@
     "test": "vitest run tests/unit",
     "emulators": "firebase emulators:start --project demo-vertex",
     "test:integration": "firebase emulators:exec --project demo-vertex \"vitest run tests/integration\"",
-    "admin": "node scripts/set-admin.mjs"
+    "admin": "node scripts/set-admin.mjs",
+    "seo": "node scripts/seo-check.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",

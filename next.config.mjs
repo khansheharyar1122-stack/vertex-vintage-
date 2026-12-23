@@ -41,6 +41,18 @@ const nextConfig = {
     // Photos never change once uploaded, so optimised copies can be kept.
     minimumCacheTTL: 60 * 60 * 24 * 30,
   },
+  // One address for search engines. The API stays reachable on both, for scheduled jobs and payment webhooks.
+  async redirects() {
+    if (!process.env.VERCEL || process.env.NEXT_PUBLIC_SITE_URL !== "https://www.vertexvintage.com") return [];
+    return [
+      {
+        source: "/:path((?!api/).*)",
+        has: [{ type: "host", value: "vertex-vintage.vercel.app" }],
+        destination: "https://www.vertexvintage.com/:path",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

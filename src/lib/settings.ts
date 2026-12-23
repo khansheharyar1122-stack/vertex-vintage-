@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { doc, getDoc } from "firebase/firestore/lite";
 import { getFirebaseDb, isFirebaseConfigured, readFailed } from "./firebase/client";
 import type { StoreSettings } from "@/types";
@@ -34,7 +35,8 @@ export const socialLinks = (s: StoreSettings) =>
     ] as const
   ).filter((x) => x.href);
 
-export async function getSettings(): Promise<StoreSettings> {
+/** Read once per page, however many parts of it ask. */
+export const getSettings = cache(async (): Promise<StoreSettings> => {
   if (!isFirebaseConfigured) return DEFAULT_SETTINGS;
   try {
     const snap = await getDoc(doc(getFirebaseDb(), "settings", "store"));
@@ -42,4 +44,4 @@ export async function getSettings(): Promise<StoreSettings> {
   } catch (err) {
     return readFailed("settings", err, DEFAULT_SETTINGS);
   }
-}
+});

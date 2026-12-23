@@ -10,7 +10,7 @@ import { effectiveStock } from "@/lib/stock";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { Product } from "@/types";
 
-export function BuyBox({ product }: { product: Product }) {
+export function BuyBox({ product, more }: { product: Product; /** Where to find similar pieces once this one has gone. */ more?: { href: string; title: string } | null }) {
   const { addLine, open } = useCartStore();
   const inBag = useCartStore((s) => s.lines.some((l) => l.productId === product.id));
   const has = useHydrated() && inBag;
@@ -42,8 +42,8 @@ export function BuyBox({ product }: { product: Product }) {
       <div className="border-l-4 border-ink bg-surface-container-low p-4">
         <p className="font-display text-lg font-semibold">Sold</p>
         <p className="mt-1 text-on-surface-variant">There was only one of these.</p>
-        <ButtonLink href="/products" className="mt-4">
-          See what’s still here
+        <ButtonLink href={more?.href ?? "/products"} className="mt-4">
+          {more ? `More ${more.title.toLowerCase()}` : "See what’s still here"}
         </ButtonLink>
       </div>
     );
