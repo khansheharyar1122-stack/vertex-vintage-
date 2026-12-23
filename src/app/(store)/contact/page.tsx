@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { BusinessDetails } from "@/components/BusinessDetails";
 import { InfoPage } from "@/components/InfoPage";
-import { getSettings } from "@/lib/settings";
+import { getSettings, socialLinks } from "@/lib/settings";
 import { generalInquiryLink } from "@/lib/whatsapp";
 
 export const metadata: Metadata = {
@@ -12,6 +12,7 @@ export const metadata: Metadata = {
 
 export default async function ContactPage() {
   const s = await getSettings();
+  const social = socialLinks(s);
   const whatsapp = generalInquiryLink();
   return (
     <InfoPage title="Contact">
@@ -40,6 +41,20 @@ export default async function ContactPage() {
         </>
       ) : (
         <p>We’re getting set up. Contact details will be here before the shop opens.</p>
+      )}
+      {social.length > 0 && (
+        <>
+          <h2>Follow us</h2>
+          <ul className="!list-none !pl-0">
+            {social.map((x) => (
+              <li key={x.label}>
+                <a href={x.href} target="_blank" rel="noopener noreferrer">
+                  {x.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <h2>Who we are</h2>
       <BusinessDetails s={s} />

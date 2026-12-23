@@ -3,6 +3,9 @@ import clsx from "clsx";
 // Inline SVGs replace the Material Symbols web font: nothing to download from a
 // third party, and no flash of icon names while a font loads.
 const PATHS = {
+  instagram: "M7.500 3.500h9a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4ZM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm5-1.200h.01",
+  tiktok: "M13.500 3.500v11.700a3.800 3.800 0 1 1-3.800-3.800M13.500 3.500c.3 2.900 2.300 4.900 5.200 5.200",
+  facebook: "M16 3.500h-1.800a3.700 3.700 0 0 0-3.700 3.700v13.300M7.500 11.500h7.500",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5 12 4.5 4.5",
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM4.5 20.5c.8-3.8 3.7-6 7.5-6s6.700 2.200 7.500 6",
   favorite: "M12 20.200S3.500 15.300 3.500 9.300A4.700 4.700 0 0 1 12 6.700a4.700 4.700 0 0 1 8.500 2.600c0 6-8.500 10.900-8.500 10.900Z",

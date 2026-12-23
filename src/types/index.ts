@@ -276,6 +276,7 @@ export interface StoreSettings {
   contactPhone: string;
   instagram: string;
   tiktok: string;
+  facebook: string;
   shippingMethods: ShippingMethod[];
   freeShippingOverPence: number | null;
   codEnabled: boolean;

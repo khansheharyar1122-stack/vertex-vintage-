@@ -1,7 +1,9 @@
 const emulators = process.env.NEXT_PUBLIC_FIREBASE_EMULATORS === "1";
 
-if (process.env.VERCEL_ENV === "production" && !process.env.NEXT_PUBLIC_SITE_URL)
-  throw new Error("Set NEXT_PUBLIC_SITE_URL to the shop's https address before deploying.");
+// Payment pages, emails and search engines all use this address. On Vercel, a missing, localhost
+// or *.vercel.app value falls back to the shop's own domain.
+if (process.env.VERCEL && !/^https:\/\/(?!localhost|127\.|[^/]*\.vercel\.app)/.test(process.env.NEXT_PUBLIC_SITE_URL ?? ""))
+  process.env.NEXT_PUBLIC_SITE_URL = "https://www.vertexvintage.com";
 
 const dev = process.env.NODE_ENV === "development";
 const env = process.env;

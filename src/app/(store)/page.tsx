@@ -5,7 +5,7 @@ import { getCategories } from "@/lib/categories";
 import { hideDeadOffers } from "@/lib/offers";
 import { getShopProducts } from "@/lib/products";
 import { getPublishedReviews } from "@/lib/reviews";
-import { getSettings } from "@/lib/settings";
+import { getSettings, socialLinks } from "@/lib/settings";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
@@ -26,7 +26,7 @@ export default async function HomePage() {
           name: SITE_NAME,
           url: SITE_URL,
           logo: `${SITE_URL}/brand/icon-512.png`,
-          sameAs: [settings.instagram, settings.tiktok].filter(Boolean),
+          sameAs: socialLinks(settings).map((x) => x.href),
         }}
       />
       <HomeView settings={{ heroImage: settings.heroImage, home: await hideDeadOffers(settings.home) }} products={products} categories={categories} reviews={reviews} />

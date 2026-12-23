@@ -1,8 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { StoreSettings } from "@/types";
+import { socialLinks } from "@/lib/settings";
 import { SITE_NAME, TAGLINE } from "@/lib/site";
 import { CookieSettingsButton } from "./Consent";
+import { Icon } from "./Icon";
 import { NewsletterBand } from "./NewsletterBand";
 
 const COLUMNS = [
@@ -36,17 +38,27 @@ const COLUMNS = [
 ];
 
 export function Footer({ settings }: { settings: StoreSettings }) {
-  const social = [
-    { href: settings.instagram, label: "Instagram" },
-    { href: settings.tiktok, label: "TikTok" },
-  ].filter((s) => s.href);
+  const social = socialLinks(settings);
 
   return (
     <footer className="bg-ink text-bone">
       <NewsletterBand />
       <div className="wrap py-10 lg:py-14">
         <div className="grid grid-cols-1 gap-9 lg:grid-cols-[1fr_1.6fr]">
-          <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-36 lg:w-44" />
+          <div>
+            <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-36 lg:w-44" />
+            {social.length > 0 && (
+              <ul className="-ml-3 mt-4 flex">
+                {social.map((x) => (
+                  <li key={x.label}>
+                    <a href={x.href} target="_blank" rel="noopener noreferrer" aria-label={`${SITE_NAME} on ${x.label}`} className="flex h-12 w-12 items-center justify-center text-bone-muted hover:text-bone">
+                      <Icon name={x.icon} size={24} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
             {COLUMNS.map((col) => (
               <nav key={col.title} aria-label={col.title}>
@@ -70,11 +82,6 @@ export function Footer({ settings }: { settings: StoreSettings }) {
             {settings.companyNumber && ` Company no. ${settings.companyNumber}.`}
           </p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            {social.map((s) => (
-              <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="py-1 hover:text-bone">
-                {s.label}
-              </a>
-            ))}
             <CookieSettingsButton />
             <span>Delivering across the UK. Prices in GBP.</span>
           </div>

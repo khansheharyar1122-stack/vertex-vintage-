@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   contactPhone: "",
   instagram: "",
   tiktok: "",
+  facebook: "",
   shippingMethods: [],
   freeShippingOverPence: null,
   codEnabled: false,
@@ -22,6 +23,16 @@ export const DEFAULT_SETTINGS: StoreSettings = {
   companyNumber: "",
   vatNumber: "",
 };
+
+/** The shop's social pages that have been filled in. */
+export const socialLinks = (s: StoreSettings) =>
+  (
+    [
+      { href: s.instagram, label: "Instagram", icon: "instagram" },
+      { href: s.tiktok, label: "TikTok", icon: "tiktok" },
+      { href: s.facebook, label: "Facebook", icon: "facebook" },
+    ] as const
+  ).filter((x) => x.href);
 
 export async function getSettings(): Promise<StoreSettings> {
   if (!isFirebaseConfigured) return DEFAULT_SETTINGS;

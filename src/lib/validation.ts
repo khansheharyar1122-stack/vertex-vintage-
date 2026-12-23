@@ -127,6 +127,7 @@ export const settingsSchema = z.object({
   contactPhone: text(30),
   instagram: urlOrEmpty,
   tiktok: urlOrEmpty,
+  facebook: urlOrEmpty.default(""),
   shippingMethods: z
     .array(
       z.object({

@@ -58,7 +58,7 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
     setDirty(true);
     setMessage(null);
   };
-  const text = (k: "contactEmail" | "contactPhone" | "instagram" | "tiktok" | "legalName" | "companyNumber" | "vatNumber") => ({
+  const text = (k: "contactEmail" | "contactPhone" | "instagram" | "tiktok" | "facebook" | "legalName" | "companyNumber" | "vatNumber") => ({
     value: s[k],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       touch();
@@ -137,6 +137,7 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
             <Field label="Phone" type="tel" {...text("contactPhone")} />
             <Field label="Instagram link" type="url" placeholder="https://" {...text("instagram")} />
             <Field label="TikTok link" type="url" placeholder="https://" {...text("tiktok")} />
+            <Field label="Facebook link" type="url" placeholder="https://" {...text("facebook")} />
           </div>
         </Panel>
 
