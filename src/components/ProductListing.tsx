@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import { AUDIENCES, CONDITIONS, type Audience, type Category, type Condition, type Product } from "@/types";
 import { stockedCategories, type StockedCategory } from "@/lib/categories";
 import { parsePounds } from "@/lib/format";
@@ -49,7 +50,7 @@ export function ProductListing({
   );
 
   return (
-    <div className="wrap pb-20">
+    <PageWrap>
       <PageTitle title={title}>{description}</PageTitle>
       {browse && browse.length > 1 && <Browse categories={browse} here={basePath} />}
       <div className={products.length ? "-mt-6 lg:-mt-8" : undefined}>
@@ -66,7 +67,7 @@ export function ProductListing({
             {shown.length ? (
               <>
                 <h2 className="sr-only">Pieces</h2>
-                <ProductGrid products={shown} />
+                <ProductGrid products={shown} invite />
               </>
             ) : (
               <EmptyState title="No pieces match" action={<ButtonLink href={basePath} variant="secondary">Clear filters</ButtonLink>}>
@@ -76,7 +77,7 @@ export function ProductListing({
           </ProductFilters>
         )}
       </div>
-    </div>
+    </PageWrap>
   );
 }
 

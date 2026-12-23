@@ -24,7 +24,7 @@ const SECONDARY = [
 const iconLink =
   "h-11 w-11 items-center justify-center text-bone transition-colors hover:text-accent-light";
 
-export function Header({ announcement, announcementHref, sale }: { announcement: string; announcementHref?: string; /** Adds "Sale" to the menu. */ sale?: boolean }) {
+export function Header({ announcement, announcementHref, sale, categories }: { announcement: string; announcementHref?: string; /** Adds "Sale" to the menu. */ sale?: boolean; /** Listed in the phone menu. */ categories: { slug: string; title: string }[] }) {
   const nav = sale ? [...NAV.slice(0, 3), { href: "/sale", label: "Sale" }, NAV[3]] : NAV;
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
@@ -97,14 +97,14 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
           </Link>
         </div>
         <Link href="/" className="flex items-center gap-2 lg:gap-3" aria-label="Vertex Vintage home">
-          <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="h-[30px] w-auto lg:h-10" />
+          <Image src="/brand/mark.png" alt="" width={444} height={276} priority className="hidden h-10 w-auto lg:block" />
           <Image
             src="/brand/wordmark.png"
             alt=""
             width={732}
             height={150}
             priority
-            className="hidden h-[22px] w-auto min-[360px]:block lg:h-8"
+            className="h-6 w-auto min-[360px]:h-7 lg:h-8"
           />
         </Link>
 
@@ -162,6 +162,17 @@ export function Header({ announcement, announcementHref, sale }: { announcement:
               <Icon name="arrow_forward" size={20} className="text-bone-muted" />
             </Link>
           ))}
+          {categories.length > 0 && (
+            <ul className="grid grid-cols-2 gap-x-6 border-b border-ink-line py-3">
+              {categories.map((c) => (
+                <li key={c.slug}>
+                  <Link href={`/category/${c.slug}`} className="flex min-h-11 items-center">
+                    {c.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           <div className="mt-4 flex flex-wrap gap-x-6">
             {SECONDARY.map((l) => (
               <Link key={l.href} href={l.href} className="py-3 text-bone-muted">

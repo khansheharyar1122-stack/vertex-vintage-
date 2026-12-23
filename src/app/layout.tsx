@@ -17,16 +17,6 @@ const bodoni = localFont({
   display: "swap",
   adjustFontFallback: "Times New Roman",
 });
-// Only for the "Large, Large, Large" artwork, which needs a font with widths.
-const archivo = localFont({
-  src: "../fonts/archivo-latin-wdth.woff2",
-  variable: "--font-archivo",
-  weight: "100 900",
-  display: "swap",
-  preload: false,
-  declarations: [{ prop: "font-stretch", value: "62% 125%" }],
-});
-
 const description =
   "One-off vintage streetwear, delivered across the UK. Every piece is measured, graded and photographed, flaws included.";
 
@@ -49,7 +39,7 @@ export const viewport: Viewport = { themeColor: "#0a0a0a" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-GB" className={`${hanken.variable} ${bodoni.variable} ${archivo.variable}`}>
+    <html lang="en-GB" className={`${hanken.variable} ${bodoni.variable}`}>
       <body>{children}</body>
     </html>
   );

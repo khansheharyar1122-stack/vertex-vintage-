@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { StoreSettings } from "@/types";
 import { SITE_NAME, TAGLINE } from "@/lib/site";
 import { CookieSettingsButton } from "./Consent";
-import { NewsletterForm } from "./NewsletterForm";
+import { NewsletterBand } from "./NewsletterBand";
 
 const COLUMNS = [
   {
@@ -43,12 +43,7 @@ export function Footer({ settings }: { settings: StoreSettings }) {
 
   return (
     <footer className="bg-ink text-bone">
-      <div id="newsletter" className="border-b border-ink-line">
-        <div className="wrap grid gap-6 py-10 lg:grid-cols-[1.2fr_1fr] lg:items-center lg:py-14">
-          <p className="headline text-[1.75rem] lg:text-4xl">One of each. Hear about them first.</p>
-          <NewsletterForm />
-        </div>
-      </div>
+      <NewsletterBand />
       <div className="wrap py-10 lg:py-14">
         <div className="grid grid-cols-1 gap-9 lg:grid-cols-[1fr_1.6fr]">
           <Image src="/brand/logo.png" alt={SITE_NAME} width={1220} height={820} className="h-auto w-36 lg:w-44" />

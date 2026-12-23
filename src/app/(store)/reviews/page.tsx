@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
@@ -18,7 +19,7 @@ export default async function ReviewsPage() {
   const reviews = await getPublishedReviews();
   const { count, average } = summarise(reviews);
   return (
-    <div className="wrap pb-20">
+    <PageWrap>
       <PageTitle title="Reviews">Only people who have received an order can leave one.</PageTitle>
       {count ? (
         <>
@@ -67,6 +68,6 @@ export default async function ReviewsPage() {
           <Link href="/contact">tell us</Link> and we’ll look into it.
         </p>
       </section>
-    </div>
+    </PageWrap>
   );
 }

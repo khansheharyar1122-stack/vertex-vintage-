@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import { CategoryTile } from "@/components/CategoryTile";
 import { PageTitle } from "@/components/PageTitle";
@@ -14,7 +15,7 @@ export default async function CollectionsPage() {
   const [categories, products] = await Promise.all([getCategories(), getShopProducts()]);
   const types = allCategories(categories, products);
   return (
-    <div className="wrap pb-20">
+    <PageWrap>
       <PageTitle title="Collections">
         What we collect. Each one opens when there’s something in it.
       </PageTitle>
@@ -25,6 +26,6 @@ export default async function CollectionsPage() {
           </li>
         ))}
       </ul>
-    </div>
+    </PageWrap>
   );
 }

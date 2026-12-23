@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
@@ -16,7 +17,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const results = q ? all.filter((p) => matchesSearch(p, q)) : [];
 
   return (
-    <div className="wrap pb-20">
+    <PageWrap>
       <PageTitle title="Search" />
       <form action="/search" role="search" className="flex max-w-2xl gap-2">
         <input name="q" type="search" defaultValue={q} key={q} aria-label="Search the shop" placeholder="Brand, item, colour or size" className="field" />
@@ -29,7 +30,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               {results.length} {results.length === 1 ? "piece" : "pieces"} for “{q}”
             </p>
             <h2 className="sr-only">Pieces</h2>
-            <ProductGrid products={results} />
+            <ProductGrid products={results} invite />
           </>
         ) : q ? (
           <EmptyState title={`Nothing found for “${q}”`} action={<ButtonLink href="/products" variant="secondary">Shop all</ButtonLink>}>
@@ -46,6 +47,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </EmptyState>
         )}
       </div>
-    </div>
+    </PageWrap>
   );
 }

@@ -5,6 +5,8 @@ import type { Product } from "@/types";
 import { effectiveStock, isNewDrop, isReduced } from "@/lib/stock";
 import { Badge } from "./Badge";
 import { GarmentFlat } from "./GarmentFlat";
+import { Hanger } from "./Hanger";
+import { Icon } from "./Icon";
 import { Price } from "./Price";
 import { QuickAdd } from "./QuickAdd";
 import { WishlistButton } from "./WishlistButton";
@@ -72,13 +74,39 @@ export function ProductCard({ product: p, priority, lead }: { product: Product; 
   );
 }
 
-export function ProductGrid({ products }: { products: Product[] }) {
+/** Fills the row beside one or two pieces: a bare hanger, waiting for the next. */
+function Invite({ beside }: { beside: number }) {
+  return (
+    <a
+      href="#newsletter"
+      className={clsx(
+        "group relative flex-col justify-between overflow-hidden border border-ink-line bg-ink p-4 text-bone sm:p-6",
+        // On a phone two pieces already fill the row.
+        beside === 1 ? "flex sm:col-span-2" : "hidden sm:flex"
+      )}
+    >
+      <span aria-hidden="true" className="absolute inset-x-0 top-10 h-1 bg-bone sm:top-14" />
+      <span className="mx-auto mt-[22px] block w-full max-w-60 sm:mt-7">
+        <Hanger />
+      </span>
+      <span>
+        <span className="headline block text-xl sm:text-2xl">Be first to the next one</span>
+        <span className="mt-2 flex items-center gap-2 text-sm font-semibold group-hover:underline sm:text-base">
+          Get the email <Icon name="arrow_forward" size={18} />
+        </span>
+      </span>
+    </a>
+  );
+}
+
+export function ProductGrid({ products, invite }: { products: Product[]; /** Offer the newsletter where a short row would leave a gap. */ invite?: boolean }) {
   return (
     // Three or fewer get wider columns, so a small drop still fills the row.
     <div className={clsx("grid grid-cols-2 gap-x-3 gap-y-9 sm:grid-cols-3 sm:gap-x-5 lg:gap-y-12", products.length > 3 && "lg:grid-cols-4")}>
       {products.map((p, i) => (
         <ProductCard key={p.id} product={p} priority={i < 2} />
       ))}
+      {invite && products.length > 0 && products.length < 3 && <Invite beside={products.length} />}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/types";
 import { GarmentFlat } from "@/components/GarmentFlat";
+import { Hanger } from "@/components/Hanger";
 import { Price } from "@/components/Price";
 import { CATEGORY_PRESETS } from "@/lib/categories";
 
@@ -10,22 +11,6 @@ import { CATEGORY_PRESETS } from "@/lib/categories";
  * without one hangs as a drawing. A short rail is finished with bare hangers.
  */
 const SPACES = 7;
-
-function Hanger({ clips }: { clips?: boolean }) {
-  return (
-    <svg viewBox="0 0 200 64" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="relative z-10 block w-full text-bone">
-      <path d="M100 34V26c0-5 9-6 9-14a9.5 9.5 0 0 0-19-1" />
-      {clips ? (
-        <>
-          <path d="M22 42h156M100 34v8" />
-          <path d="M34 36h14v26H34zM152 36h14v26h-14z" className="fill-ink" />
-        </>
-      ) : (
-        <path d="M100 34 36 60h128L100 34Z" />
-      )}
-    </svg>
-  );
-}
 
 const slot = "hang relative w-[58vw] max-w-[250px] flex-shrink-0 snap-start sm:w-[230px] lg:w-[clamp(210px,18.5vw,300px)] lg:max-w-none";
 

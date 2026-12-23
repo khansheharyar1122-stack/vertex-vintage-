@@ -56,8 +56,9 @@ export function HomeView(data: HomeData) {
       <h1 className={clsx("headline text-balance !leading-[1.04]", size)}>{home.title}</h1>
       {home.text && <p className={clsx("mt-4 max-w-sm text-base leading-relaxed lg:mt-6 lg:text-lg lg:leading-relaxed", photo ? "text-bone" : "text-bone-muted")}>{home.text}</p>}
       {home.button && (
-        <ButtonLink href={home.href || "/products"} variant="inverse" size="lg" className="mt-6">
-          {home.button}
+        // An empty shop has nothing to send people to, so it takes their email instead.
+        <ButtonLink href={data.products.length ? home.href || "/products" : "#newsletter"} variant="inverse" size="lg" className="mt-6">
+          {data.products.length ? home.button : "Tell me first"}
         </ButtonLink>
       )}
     </>
@@ -74,8 +75,8 @@ export function HomeView(data: HomeData) {
           </div>
         ) : (
           <>
-            <div className="wrap relative grid lg:min-h-[min(33vw,520px)] lg:grid-cols-[1fr_1fr] lg:items-center">
-              <Monogram className="mx-auto mt-2 w-[min(62vw,300px)] lg:absolute lg:right-6 lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(51.5vw,790px)] lg:-translate-y-1/2" />
+            <div className="wrap relative grid lg:min-h-[min(31vw,480px)] lg:grid-cols-[1fr_1fr] lg:items-center">
+              <Monogram className="mx-auto mt-2 w-[min(62vw,300px)] lg:absolute lg:right-6 lg:top-1/2 lg:mx-0 lg:mt-0 lg:w-[min(45vw,680px)] lg:-translate-y-1/2" />
               <div className="relative mt-5 flex flex-col items-center text-center lg:mt-0 lg:items-start lg:pb-6 lg:pt-8 lg:text-left">{intro}</div>
             </div>
             <div className="mt-8 lg:mt-5">
@@ -167,19 +168,9 @@ function Pieces({ s, products }: { s: HomeSection; products: Product[] }) {
   if (!shown.length)
     return s.source === "new" && !products.length ? (
       <section className={TONES.olive}>
-        <div className="wrap grid lg:grid-cols-[1.3fr_1fr]">
-          <div className="flex flex-col items-start justify-center py-14 lg:py-24">
-            <h2 className={h2}>The first drop is on its way</h2>
-            <p className="mt-5 max-w-md text-base lg:text-lg">
-              There’ll be one of each piece, so it pays to be early. Leave your email and we’ll tell you when they land.
-            </p>
-            <ButtonLink href="#newsletter" variant="inverse" size="lg" className="mt-7">
-              Tell me first
-            </ButtonLink>
-          </div>
-          <div className="flat-dark flex justify-center pb-12 [--flat-panel:theme(colors.ink)] lg:items-center lg:py-14">
-            <GarmentFlat category="sweatshirts-hoodies" className="h-64 w-auto lg:h-[440px]" />
-          </div>
+        <div className="wrap grid gap-x-12 gap-y-3 py-10 lg:grid-cols-2 lg:items-center lg:py-14">
+          <h2 className={h2}>The first drop is on its way</h2>
+          <p className="max-w-lg lg:text-lg">There’ll be one of each piece, so it pays to be early. Leave your email below and we’ll tell you when they land.</p>
         </div>
       </section>
     ) : null;
@@ -207,7 +198,7 @@ function Pieces({ s, products }: { s: HomeSection; products: Product[] }) {
               ))}
             </div>
           ) : (
-            <ProductGrid products={shown} />
+            <ProductGrid products={shown} invite />
           )}
         </div>
       )}
@@ -250,12 +241,14 @@ function Offer({ s }: { s: HomeSection }) {
 
 function Types({ s, categories, products }: { s: HomeSection } & HomeData) {
   const types = allCategories(categories, products);
+  // Until there is stock, the rail above already shows what we collect.
+  if (!products.length) return null;
   // Two wide tiles over rows of four, when there are enough to fill them.
   const wide = types.length % 4 === 2;
   return (
     <section className={clsx("py-12 lg:py-20", TONES[s.tone])}>
       <div className="wrap">
-        <Head s={types.some((c) => c.count) ? s : { ...s, title: "What we collect", text: "Each one opens when its first piece lands." }} />
+        <Head s={s} />
         <ul className={clsx("grid grid-cols-2 gap-x-3 gap-y-6 sm:gap-x-5 lg:gap-y-10", wide || types.length > 3 ? "lg:grid-cols-4" : "lg:grid-cols-3")}>
           {types.map((c, i) => (
             <li key={c.slug} className={wide && i < 2 ? "lg:col-span-2" : undefined}>
@@ -340,18 +333,16 @@ function Brands({ s, products }: { s: HomeSection; products: Product[] }) {
   );
 }
 
-/** Same word, same size, three widths: what a label tells you about fit. */
+/** Three pieces all labelled large, and how wide each one really is. */
 function Fit({ s }: { s: HomeSection }) {
   return (
     <section className={TONES[s.tone]}>
-      <div className="wrap grid items-center gap-12 py-16 lg:grid-cols-2 lg:gap-20 lg:py-28">
-        <div aria-hidden="true" className="grid gap-7 overflow-hidden lg:gap-9">
-          {["62%", "92%", "125%"].map((w) => (
-            <div key={w} className="w-max">
-              <span className="-ml-[0.05em] block font-widths text-[4rem] font-extrabold leading-[0.85] tracking-[-0.03em] sm:text-8xl lg:text-[6.5rem]" style={{ fontStretch: w }}>
-                Large
-              </span>
-              <span className={clsx("mt-4 flex h-3 items-center border-x-2 border-current", s.tone === "light" ? "text-accent" : "text-accent-light")}>
+      <div className="wrap grid items-center gap-10 py-12 lg:grid-cols-2 lg:gap-20 lg:py-20">
+        <div aria-hidden="true" className="grid gap-6 lg:gap-9">
+          {[62, 80, 100].map((w) => (
+            <div key={w} style={{ width: `${w}%` }}>
+              <span className="headline block text-center text-2xl lg:text-4xl">Large</span>
+              <span className={clsx("mt-2 flex h-4 items-center border-x-2 border-current", s.tone === "light" ? "text-accent" : "text-accent-light")}>
                 <span className="h-0.5 w-full bg-current" />
               </span>
             </div>
@@ -444,9 +435,9 @@ function Grades({ s }: { s: HomeSection }) {
         </h2>
         <dl className="mt-10 grid gap-px bg-outline-variant md:grid-cols-3">
           {CONDITION_GUIDE.map((c, i) => (
-            <div key={c.label} className="flex flex-col bg-background py-6 md:px-7 md:first:pl-0 md:last:pr-0">
+            <div key={c.label} className="flex flex-col bg-background py-5 md:px-7 md:first:pl-0 md:last:pr-0">
               {/* Three marks for the best grade, one for the most worn. */}
-              <span aria-hidden="true" className="mb-6 flex gap-1.5 md:mb-14">
+              <span aria-hidden="true" className="mb-3 flex gap-1.5 md:mb-10">
                 {[0, 1, 2].map((n) => (
                   <span key={n} className={n < 3 - i ? "h-2 w-9 bg-accent" : "h-2 w-9 bg-surface-container-high"} />
                 ))}

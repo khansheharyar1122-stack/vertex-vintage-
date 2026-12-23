@@ -40,8 +40,8 @@ const STARTERS: Record<SectionType, Partial<HomeSection>> = {
 export const newSection = (type: SectionType, id: string, extra: Partial<HomeSection> = {}): HomeSection => ({ ...blank, ...STARTERS[type], ...extra, id, type });
 
 export const DEFAULT_HOME: HomeConfig = {
-  title: "There is only one.",
-  text: "Vintage streetwear, one of each. We measure it flat, write down every flaw and sell it once. When it’s gone, it’s gone.",
+  title: "Vintage streetwear, one of each.",
+  text: "We measure it flat, write down every flaw and sell it once. When it’s gone, it’s gone.",
   button: "Shop the rail",
   href: "/products",
   productIds: [],

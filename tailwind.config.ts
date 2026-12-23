@@ -33,7 +33,6 @@ const config: Config = {
         headline: ["var(--font-bodoni)", "Didot", "Times New Roman", "serif"],
         display: ["var(--font-hanken)", "Arial", "sans-serif"],
         body: ["var(--font-hanken)", "Arial", "sans-serif"],
-        widths: ["var(--font-archivo)", "Arial", "sans-serif"],
       },
       spacing: {
         "margin-mobile": "1.25rem",

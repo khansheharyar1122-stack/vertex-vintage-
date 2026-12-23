@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import { PageTitle } from "@/components/PageTitle";
 import { paymentOptions } from "@/lib/payments/options";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
   const settings = await getSettings();
   return (
-    <div className="wrap pb-20">
+    <PageWrap>
       <PageTitle title="Checkout" />
       <CheckoutClient
         methods={settings.shippingMethods.filter((m) => m.active)}
@@ -18,6 +19,6 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         payments={paymentOptions(settings)}
         returned={(await searchParams).payment}
       />
-    </div>
+    </PageWrap>
   );
 }

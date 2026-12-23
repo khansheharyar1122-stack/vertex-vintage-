@@ -55,7 +55,8 @@
     font-variation-settings: "opsz" 20;
     font-weight: 500;
     letter-spacing: -0.015em;
-    line-height: 1.1;
+    /* Wins over the line height that comes with each text size. */
+    line-height: 1.12 !important;
     /* Long words break instead of running off the page when text is enlarged. */
     overflow-wrap: anywhere;
   }

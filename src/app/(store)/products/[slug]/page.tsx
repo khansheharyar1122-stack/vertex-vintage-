@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import { cache } from "react";
 import Link from "next/link";
@@ -43,17 +44,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const p = await load((await params).slug);
   if (!p) notFound();
   const [others, categories, settings] = await Promise.all([
-    getShopProducts(p.category),
+    getShopProducts(),
     getCategories(),
     getSettings(),
   ]);
-  const related = others.filter((o) => o.id !== p.id).slice(0, 4);
+  // The same kind of piece first, topped up from the rest of the shop.
+  const related = others
+    .filter((o) => o.id !== p.id)
+    .sort((a, b) => Number(b.category === p.category) - Number(a.category === p.category))
+    .slice(0, 4);
   const category = categories.find((c) => c.slug === p.category && c.active);
   const stock = effectiveStock(p);
   const url = `${SITE_URL}/products/${p.slug}`;
   const measured = (Object.keys(MEASUREMENT_LABELS) as MeasurementKey[]).filter((k) => p.measurements[k]);
   const onDrawing = drawnKeys(p.category).some((k) => p.measurements[k]);
   const methods = settings.shippingMethods.filter((m) => m.active);
+  const cheapest = methods.length ? Math.min(...methods.map((m) => m.pricePence)) : null;
   const whatsapp = productInquiryLink(p.title, p.sku);
   const facts = [
     ["Brand", p.brand],
@@ -99,7 +105,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         }}
       />
 
-      <div className="wrap pb-20 pt-5 lg:pt-8">
+      <PageWrap className="pt-5 lg:pt-8">
         <nav aria-label="Breadcrumb" className="mb-4 text-sm text-on-surface-variant">
           <Link href="/products" className="py-2 hover:underline">
             Shop all
@@ -129,6 +135,22 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="mt-6">
               <BuyBox product={p} />
             </div>
+            <ul className="mt-5 divide-y divide-outline-variant border-y border-outline-variant text-sm">
+              {cheapest != null && (
+                <li className="flex items-center justify-between gap-4 py-1">
+                  <span>{cheapest ? `UK delivery from ${formatGBP(cheapest)}` : "Free UK delivery"}</span>
+                  <Link href="/shipping" className="text-link py-2.5">
+                    Delivery
+                  </Link>
+                </li>
+              )}
+              <li className="flex items-center justify-between gap-4 py-1">
+                <span>14 days to change your mind</span>
+                <Link href="/returns" className="text-link py-2.5">
+                  Returns
+                </Link>
+              </li>
+            </ul>
             {whatsapp && (
               <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="text-link mt-4 inline-block py-2 text-sm">
                 Ask about this piece on WhatsApp
@@ -227,11 +249,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
         {related.length > 0 && (
           <section className="mt-20">
-            <h2 className="headline mb-7 text-[1.75rem] lg:text-4xl">More like this</h2>
-            <ProductGrid products={related} />
+            <h2 className="headline mb-7 text-[1.75rem] lg:text-4xl">You might also like</h2>
+            <ProductGrid products={related} invite />
           </section>
         )}
-      </div>
+      </PageWrap>
     </>
   );
 }

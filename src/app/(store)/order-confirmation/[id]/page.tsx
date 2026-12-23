@@ -1,3 +1,4 @@
+import { PageWrap } from "@/components/PageWrap";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { ButtonLink } from "@/components/Button";
@@ -82,7 +83,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           : null;
 
   return (
-    <div className="wrap pb-20 pt-10 lg:pt-14">
+    <PageWrap className="pt-10 lg:pt-14">
       <OrderEffects
         pending={pending && !inReview}
         inReview={inReview}
@@ -204,6 +205,6 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
       </div>
-    </div>
+    </PageWrap>
   );
 }
