@@ -4,7 +4,7 @@ Do these in order. Use test payments until the test order at the end has worked.
 
 ## 1. Firebase
 
-1. Create a project. Turn on **Authentication** (Email/Password), **Firestore** (a London or EU location) and **Storage** (this needs the Blaze plan).
+1. Create a project. Turn on **Authentication** (Email/Password), **Firestore** (London, `europe-west2`, next to where `vercel.json` runs the site; it can't be moved later) and **Storage** (this needs the Blaze plan).
 2. Add a web app and copy its details into the `NEXT_PUBLIC_FIREBASE_*` variables.
 3. Under Service accounts, generate a key and copy it into `FIREBASE_ADMIN_*`. Keep that file off GitHub.
 4. Publish the rules and indexes from this folder:
